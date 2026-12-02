@@ -1,8 +1,8 @@
 """Palettes: Materials, Layers and History."""
-from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QIcon, QImage, QLinearGradient, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import (QColorDialog, QComboBox, QHBoxLayout, QInputDialog, QLabel, QMenu,
-                               QListWidget, QListWidgetItem, QSlider, QSpinBox, QToolButton,
+from PySide6.QtCore import QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import (QColorDialog, QComboBox, QHBoxLayout, QLabel, QMenu,
+                               QListWidget, QListWidgetItem, QToolButton,
                                QVBoxLayout, QWidget)
 
 from . import icons

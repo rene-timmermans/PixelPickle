@@ -309,7 +309,7 @@ class Reader:
     def adjustment(self, b, e):
         """Adjustment layer. Type 2 = curves: four lookup tables (main, R, G, B) of 256 bytes."""
         d = self.d
-        cl = struct.unpack_from("<I", d, b)[0]
+        # the block starts with its length (uint32), followed by the adjustment type (uint16)
         kind = struct.unpack_from("<H", d, b + 4)[0]
         out = {"kind": kind}
         if kind == 2:

@@ -8,13 +8,13 @@ from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, QSettings, QSize, Qt,
 from PySide6.QtGui import QAction, QColor, QFont, QIcon, QImage, QKeySequence, QPainter, QPixmap, QTransform
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QDockWidget, QFileDialog, QHBoxLayout,
                                QInputDialog, QLabel,
-                               QMainWindow, QMdiArea, QMdiSubWindow, QMenu, QMessageBox, QStyle,
+                               QMainWindow, QMdiArea, QMdiSubWindow, QMenu, QMessageBox,
                                QStatusBar, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 from . import dialogs, fileio
 from . import imageops as ops
 from .canvas import Canvas
-from .document import BG_NAMES, Document, Layer, apply_region, new_image, paint_layer, raster_name
+from .document import BG_NAMES, Document, Layer, new_image, paint_layer, raster_name
 from .i18n import tr
 from .materials import MaterialsPalette
 from .palettes import HistoryPalette, LayersPalette
@@ -1201,7 +1201,6 @@ class MainWindow(QMainWindow):
 
     def _paint_page(self, printer, fit=True):
         """The image on the page: fitted (centered) or at actual size according to the resolution."""
-        from PySide6.QtGui import QPageLayout
         d = self.doc()
         img = d.flattened(QColor(255, 255, 255))
         p = QPainter(printer)
@@ -1980,7 +1979,7 @@ class MainWindow(QMainWindow):
         0x814d: ("curves", "chars"), 0x82a8: ("to_path", None)}
 
     def object_command(self, kind, arg=None):
-        from . import vectorops as VO, vectorlayer as V
+        from . import vectorops as VO
         d = self.doc()
         if d is None:
             return

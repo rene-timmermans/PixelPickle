@@ -2,7 +2,7 @@
 import os, sys, tempfile, time
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()  # do not touch the real settings
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from PySide6.QtCore import QPointF, Qt, QEvent, QTimer, QRect
+from PySide6.QtCore import QPointF, Qt, QEvent, QRect
 from PySide6.QtGui import QMouseEvent, QColor, QImage
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox, QInputDialog
 app = QApplication(sys.argv)
@@ -28,7 +28,7 @@ os.environ["XDG_DATA_HOME"] = tempfile.mkdtemp()  # own brushes, shapes and fram
 
 from pixelpickle.mainwindow import MainWindow
 from pixelpickle.document import Document
-from pixelpickle import fileio, imageops as ops
+from pixelpickle import fileio
 
 w = MainWindow(); w.show(); app.processEvents()
 doc = Document(400, 300); sw = w.add_document(doc); app.processEvents()

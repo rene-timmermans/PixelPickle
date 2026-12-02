@@ -699,7 +699,7 @@ class EffectBrowser(QDialog):
 
     def __init__(self, main, doc, menu_tree):
         super().__init__(main)
-        from PySide6.QtWidgets import QListWidget, QListWidgetItem, QTreeWidget, QTreeWidgetItem, QSplitter
+        from PySide6.QtWidgets import QListWidget, QTreeWidget, QTreeWidgetItem, QSplitter
         self.main, self.doc = main, doc
         self.setWindowTitle("Effecten zoeken")
         self.resize(900, 600)

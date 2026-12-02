@@ -18,7 +18,6 @@ from pixelpickle.mainwindow import MainWindow  # noqa: E402
 
 answers = []
 dialogs.ask_form = lambda *a, **k: answers.pop(0)
-import pixelpickle.mainwindow as mw  # noqa: E402
 w = MainWindow(); w.show()
 d = Document(100, 80, QColor(255, 255, 255)); cv = w.add_document(d).canvas; app.processEvents()
 p = QPainter(d.layers[0].image)

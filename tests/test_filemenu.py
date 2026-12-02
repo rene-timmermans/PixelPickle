@@ -7,13 +7,12 @@ import tempfile
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
 os.environ["XDG_DATA_HOME"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import numpy as np  # noqa: E402
 from PySide6.QtCore import QPointF, QRect  # noqa: E402
 from PySide6.QtGui import QColor, QImage, QPainter  # noqa: E402
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QInputDialog, QMessageBox  # noqa: E402
 
 app = QApplication(sys.argv)
-from pixelpickle import dialogs, fileio, imageops as ops, userdata, vectorlayer as V  # noqa: E402
+from pixelpickle import dialogs, fileio, userdata, vectorlayer as V  # noqa: E402
 from pixelpickle.document import Document  # noqa: E402
 from pixelpickle.mainwindow import MainWindow  # noqa: E402
 

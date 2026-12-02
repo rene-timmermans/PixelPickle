@@ -8,7 +8,6 @@ from PySide6.QtWidgets import QApplication
 app = QApplication(sys.argv)
 from pixelpickle.mainwindow import MainWindow
 from pixelpickle.document import Document
-import pixelpickle.canvas as cvmod
 
 w = MainWindow(); w.resize(1000, 700); w.show()
 doc = Document(2000, 1500); cv = w.add_document(doc).canvas; app.processEvents()

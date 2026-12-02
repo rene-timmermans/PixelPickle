@@ -119,10 +119,6 @@ class ScratchRemoverTool(Tool):
 class PixelBrush(StrokeTool):
     """Brush that edits pixels per stamp with NumPy (retouching, cloning, erasers)."""
     keep_alpha = True
-
-    def options(self):
-        return self.brush_options()
-
     snapshot = False  # effect computed on the layer as it was at the start of the stroke (see below)
     pad = 0           # extra margin around the stamp for filters that need neighbors
 

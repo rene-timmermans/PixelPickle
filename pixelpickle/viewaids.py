@@ -1,7 +1,7 @@
 """View aids: grid, rulers, guides and snapping to the grid or guides.
 Settings are in main.view_opts (stored in the program settings); the guides belong to
 the image (doc.guides)."""
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtGui import QColor, QFont, QPen
 
 DEFAULTS = {"grid": False, "rulers": False, "guides": True, "snap_grid": False, "snap_guides": True,

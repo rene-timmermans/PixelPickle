@@ -103,7 +103,6 @@ def path_and_strokes(t, px_per_pt=1.0):
             lines[-1].append((_font(style, px_per_pt), stroke, fill, part, style))
     out = []
     widths = [sum(QFontMetricsF(f).horizontalAdvance(txt) for f, _, _, txt, _ in ln) for ln in lines]
-    maxw = max(widths) if widths else 0
     y = 0.0
     align = t.get("align", 0)
     for ln, w in zip(lines, widths):

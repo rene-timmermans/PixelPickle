@@ -21,7 +21,7 @@ def components(b: np.ndarray):
             parent[i] = parent[parent[i]]
             i = parent[i]
         return i
-    rl, sl, el = r.tolist(), s.tolist(), e.tolist()
+    sl, el = s.tolist(), e.tolist()
     rs = np.searchsorted(r, np.arange(h + 1)).tolist()
     for row in range(1, h):
         a0, a1 = rs[row - 1], rs[row]   # runs in the previous row

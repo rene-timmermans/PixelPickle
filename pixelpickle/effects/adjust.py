@@ -3,7 +3,7 @@ import numpy as np
 
 from ..imageops import box_blur, hsl_to_rgb, rgb_to_hsl
 from . import Bool, Choice, Curve, Int, effect
-from .common import blur, blur_rgba, gray, grid, remap, sobel, to_u8, with_rgb
+from .common import blur, blur_rgba, grid, remap, sobel, to_u8, with_rgb
 
 # ------------------------------------------------------------------ helpers
 
