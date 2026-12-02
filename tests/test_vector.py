@@ -103,5 +103,16 @@ print("7 .ora keeps vectors OK")
 # 8. menu Layers > New vector layer
 n = len(doc.layers); w.actions_by_id[0x8141].trigger(); app.processEvents()
 assert len(doc.layers) == n + 1 and doc.layer().vector == []
+print("8 new vector layer OK")
+
+# 9. Selections > From Vector Object also selects the line of an open, stroked object
+from pixelpickle import vectorlayer as V  # noqa: E402
+line = V.make_object([[P(20, 150), None, None], [P(120, 150), None, None]], False,
+                     V.color_list(QColor(0, 0, 0)), None, 6)
+doc.layer().vector.append(line); doc.vsel = []
+w.actions_by_id[0x8001].trigger(); app.processEvents()
+assert doc.sel is not None, "no selection from the stroked line"
+assert doc.sel.pixelColor(70, 150).alpha() > 0 and doc.sel.pixelColor(70, 120).alpha() == 0
+print("9 selection from a stroked vector object OK")
 doc.set_modified(False)
 print("ALL OK")

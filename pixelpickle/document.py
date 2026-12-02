@@ -1,7 +1,7 @@
 """Document model: layers, selection and history (undo)."""
 import numpy as np
 from PySide6.QtCore import QObject, QPoint, QRect, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QTransform
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QTransform
 
 from . import imageops as ops
 
