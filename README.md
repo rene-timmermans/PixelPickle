@@ -124,6 +124,9 @@ Arabisch (van rechts naar links). Bij de eerste start is de taal Engels. Kies ee
 
 ## Wat er nieuw is
 
+**1.7.2** Selecties > Vanuit vectorobject werkt nu ook bij vectorobjecten met een lijn; voorheen gebeurde er dan
+niets.
+
 **1.7.1** Het exacte voorbeeld in effectvensters werkt op elke Python-versie, ook op Fedora met Python 3.15. Elke
 release doorloopt nu de volledige verzameling tests op Arch en Fedora voordat de pakketten verschijnen.
 
