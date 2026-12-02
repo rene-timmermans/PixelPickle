@@ -1,4 +1,5 @@
-# Runs the full test suite from tests/ (without a screen) on Arch and Fedora:
+# Checks the code with flake8 (pyflakes errors only: undefined names, unused imports and the like)
+# and runs the full test suite from tests/ (without a screen) on Arch and Fedora:
 # on every push to main, on pull requests, by hand, and from the release workflow
 # (the packages are only attached to a release once all tests have passed).
 name: Tests
@@ -14,6 +15,15 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    name: Lint (pyflakes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: flake8 --select=F
+        run: pipx run flake8==7.5.0 --select=F pixelpickle tests tools
+
   tests:
     runs-on: ubuntu-latest
     strategy:
