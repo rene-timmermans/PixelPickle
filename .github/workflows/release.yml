@@ -149,6 +149,8 @@ jobs:
       - name: Installeren en testen als gewone gebruiker, ook met X11
         run: |
           DEBIAN_FRONTEND=noninteractive apt-get install -y ./pixelpickle_*ubuntu24.04_*.deb xvfb xauth
+          find /opt/pixelpickle/vendor/PySide6/Qt/plugins/platforms -name '*.so' -exec ldd {} \; > /tmp/qt-libraries.txt
+          if grep 'not found' /tmp/qt-libraries.txt; then exit 1; fi
           useradd -m tester
           su tester -c 'QT_QPA_PLATFORM=offscreen pixelpickle --selftest'
           su tester -c 'QT_QPA_PLATFORM=xcb xvfb-run -a pixelpickle --selftest'
