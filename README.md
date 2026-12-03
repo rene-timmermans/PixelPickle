@@ -111,10 +111,32 @@ of start je het met `pixelpickle`.
 | Distributie | Installeren | Verwijderen |
 |---|---|---|
 | Arch, SteamOS, Manjaro, EndeavourOS | `sudo pacman -U pixelpickle-<versie>-1-any.pkg.tar.zst` | `sudo pacman -R pixelpickle` |
-| Debian 13 of nieuwer, recente Ubuntu | `sudo apt install ./pixelpickle_<versie>-1_all.deb` | `sudo apt remove pixelpickle` |
+| Debian 13 of nieuwer, Ubuntu 26.04 | `sudo apt install ./pixelpickle_<versie>-1_all.deb` | `sudo apt remove pixelpickle` |
+| Ubuntu 24.04 LTS | Open `pixelpickle_<versie>-2ubuntu24.04_amd64.deb` of `…_arm64.deb` met App Center | Via App Center, of `sudo apt remove pixelpickle` |
 | Fedora | `sudo dnf install ./pixelpickle-<versie>-1.*.noarch.rpm` | `sudo dnf remove pixelpickle` |
 
 Elk pakket wordt bij een release automatisch gebouwd, geïnstalleerd en getest op die distributie.
+
+### Ubuntu 24.04 LTS (ook in een virtuele machine op een Mac)
+
+Download het pakket met **ubuntu24.04** in de naam. Kies **arm64** bij een Ubuntu
+ARM-virtuele machine op een Mac met Apple Silicon (M1/M2/M3/M4 of nieuwer), en
+**amd64** bij een Ubuntu Intel/AMD-virtuele machine. De architectuur van Ubuntu is
+bepalend, ook als je emulatie gebruikt.
+
+Open het gedownloade bestand (eventueel via rechtermuisknop → Openen met → App Center),
+klik op **Installeren** en voer het Ubuntu-wachtwoord in. Daarna open je PixelPickle
+vanuit het toepassingenmenu. Internet is nodig voor de normale Ubuntu-afhankelijkheden.
+Je hoeft zelf geen Python, pip of extra pakketbron in te stellen.
+
+Dit pakket bevat Qt/PySide6 in een eigen map. Ubuntu 24.04 biedt de PySide6-pakketten
+voor het gewone `…_all.deb` niet aan. Installeer daarom op 24.04 het speciale pakket;
+dat vervangt zo nodig een eerdere installatie van PixelPickle.
+
+Voor pakketbouwers: voer `bash tools/build_ubuntu2404_deb.sh` uit op Ubuntu 24.04
+met `python3-pip` en `ca-certificates`. De releaseworkflow bouwt en test beide architecturen
+op Ubuntu 24.04, inclusief starten met een X11-scherm. De gebundelde Qt-versie staat in
+`packaging/ubuntu24.04/requirements.txt` en moet bij Qt-updates opnieuw worden gebouwd.
 
 ## Taal
 

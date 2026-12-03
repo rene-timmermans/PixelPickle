@@ -127,9 +127,42 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: fedora, path: pixelpickle-*.rpm }
 
+  ubuntu-2404:
+    needs: bron
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    container: ubuntu:24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: bron }
+      - name: Ubuntu 24.04 installer met eigen Qt bouwen
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3-pip ca-certificates
+          tar xzf pixelpickle-${{ needs.bron.outputs.version }}.tar.gz
+          cd pixelpickle-${{ needs.bron.outputs.version }}
+          bash tools/build_ubuntu2404_deb.sh
+          cp dist/*.deb ..
+      - name: Installeren en testen als gewone gebruiker, ook met X11
+        run: |
+          DEBIAN_FRONTEND=noninteractive apt-get install -y ./pixelpickle_*ubuntu24.04_*.deb xvfb xauth
+          useradd -m tester
+          su tester -c 'QT_QPA_PLATFORM=offscreen pixelpickle --selftest'
+          su tester -c 'QT_QPA_PLATFORM=xcb xvfb-run -a pixelpickle --selftest'
+          apt-get remove -y pixelpickle
+          test ! -e /usr/bin/pixelpickle
+          test ! -e /opt/pixelpickle/vendor
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ubuntu-2404-${{ matrix.runner }}
+          path: pixelpickle_*ubuntu24.04_*.deb
+
   publiceren:
     if: github.event_name == 'release'
-    needs: [tests, arch, debian, ubuntu-test, fedora]
+    needs: [tests, arch, debian, ubuntu-test, ubuntu-2404, fedora]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

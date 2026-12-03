@@ -1,0 +1,9 @@
+#!/usr/bin/python3 -I
+"""Use the bundled Qt without changing the user's Python installation."""
+import sys
+
+sys.path.insert(0, "/opt/pixelpickle/vendor")
+sys.path.insert(0, "/opt/pixelpickle")
+from pixelpickle.__main__ import main
+
+main()

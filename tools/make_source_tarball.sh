@@ -7,5 +7,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/pixelpickle-$VER" "$ROOT/dist"
 cp -r "$ROOT/pixelpickle" "$ROOT/packaging" "$ROOT/README.md" "$ROOT/LICENSE" "$WORK/pixelpickle-$VER/"
+mkdir -p "$WORK/pixelpickle-$VER/tools"
+cp "$ROOT/tools/build_ubuntu2404_deb.sh" "$WORK/pixelpickle-$VER/tools/"
 tar -C "$WORK" --exclude='__pycache__' -czf "$ROOT/dist/pixelpickle-$VER.tar.gz" "pixelpickle-$VER"
 echo "$ROOT/dist/pixelpickle-$VER.tar.gz"

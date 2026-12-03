@@ -1,0 +1,3 @@
+# Qt is bundled privately; NumPy and Pillow receive updates through Ubuntu.
+PySide6-Essentials==6.12.1
+shiboken6==6.12.1
