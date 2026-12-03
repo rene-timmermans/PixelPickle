@@ -133,6 +133,11 @@ Dit pakket bevat Qt/PySide6 in een eigen map. Ubuntu 24.04 biedt de PySide6-pakk
 voor het gewone `…_all.deb` niet aan. Installeer daarom op 24.04 het speciale pakket;
 dat vervangt zo nodig een eerdere installatie van PixelPickle.
 
+Voor ondersteuning: als het oude pakket eerder met `dpkg -i` gedeeltelijk is
+geïnstalleerd en APT daardoor al defecte afhankelijkheden meldt, herstel je dit met
+`sudo apt --fix-broken install ./pixelpickle_<versie>-2ubuntu24.04_<architectuur>.deb`.
+Het nieuwe pakket vervangt dan het oude pakket en herstelt de pakketstatus.
+
 Voor pakketbouwers: voer `bash tools/build_ubuntu2404_deb.sh` uit op Ubuntu 24.04
 met `python3-pip` en `ca-certificates`. De releaseworkflow bouwt en test beide architecturen
 op Ubuntu 24.04, inclusief starten met een X11-scherm. De gebundelde Qt-versie staat in
