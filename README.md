@@ -1,5 +1,7 @@
 # PixelPickle
 
+**Nederlands** · [English](README.en.md)
+
 <img src="pixelpickle/data/icons/pixelpickle-256.png" width="64" alt="PixelPickle-icoon">
 
 Fotobewerker voor Linux met een begrijpelijke en vertrouwde indeling van de gereedschappen. Menu's,
