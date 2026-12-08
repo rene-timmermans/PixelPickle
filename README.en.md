@@ -170,6 +170,11 @@ Arabic (right to left). The language on first launch is English. Choose another 
 
 ## What's new
 
+**1.8.0** PixelPickle is now also available for Windows 10 and 11: an installer that needs no administrator rights,
+and a zip to use without installing. Among other things, the default font on Windows is now a real outline font, so
+text, text to curves and patterns in text work properly. The pickle in About PixelPickle has its eyes, eyebrows and
+mouth back; they disappeared on a light theme.
+
 **1.7.2** Selections > From Vector Object now also works on vector objects with a stroke; previously nothing happened.
 
 **1.7.1** The exact preview in effect dialogs works on every Python version, including Fedora with Python 3.15.
