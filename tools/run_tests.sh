@@ -4,7 +4,8 @@
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PY="${1:-}"
 [ -n "$PY" ] || { [ -x "$ROOT/.venv/bin/python" ] && PY="$ROOT/.venv/bin/python" || PY=python3; }
-export QT_QPA_PLATFORM=offscreen
+# without a screen by default; CI on Windows uses the real windows platform (offscreen has no system fonts there)
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}"
 LOG=$(mktemp -d)
 failed=""
 n=0

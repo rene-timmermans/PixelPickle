@@ -51,7 +51,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     env:
-      QT_QPA_PLATFORM: offscreen
+      QT_QPA_PLATFORM: windows   # as users run it; offscreen finds no system fonts on Windows
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

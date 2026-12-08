@@ -3,7 +3,7 @@ import os, sys, tempfile
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from PySide6.QtCore import QPointF, Qt, QEvent
-from PySide6.QtGui import QMouseEvent, QColor
+from PySide6.QtGui import QMouseEvent, QColor, QFontInfo
 from PySide6.QtWidgets import QApplication, QMessageBox
 app = QApplication(sys.argv)
 QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes)
@@ -12,6 +12,7 @@ from pixelpickle.mainwindow import MainWindow
 from pixelpickle.document import Document
 from pixelpickle import imageops as ops
 from pixelpickle.textlayer import bounds
+from pixelpickle import textlayer
 
 w = MainWindow(); w.show()
 doc = Document(400, 300); cv = w.add_document(doc).canvas; app.processEvents()
@@ -35,7 +36,8 @@ w.set_color(QColor(200, 0, 0), False)          # fill = background color
 text.press(cv, QPointF(50, 120), ev(QEvent.Type.MouseButtonPress, QPointF(50, 120)))
 text.dlg.edit.setPlainText("Hallo"); text.dlg.accept(); app.processEvents()
 L = doc.layer(); assert L.text and L.text["text"] == "Hallo" and L.name == "Hallo"
-b0 = ink(L); print("1 new text", b0, "color", L.image.pixelColor(b0[0] + 3, b0[3] - 5).name())
+b0 = ink(L); print("1 new text", b0, "color", L.image.pixelColor(b0[0] + 3, b0[3] - 5).name(), "font",
+                  QFontInfo(textlayer.qfont(L.text["family"])).family())
 
 # edit: click on the text, other text and size
 text.press(cv, QPointF(b0[0] + 5, b0[1] + 5), ev(QEvent.Type.MouseButtonPress, QPointF(b0[0] + 5, b0[1] + 5)))
