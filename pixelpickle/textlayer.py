@@ -69,8 +69,22 @@ def set_transform(t, tr: QTransform):
     t["matrix"] = (tr.m11(), tr.m12(), tr.m21(), tr.m22(), tr.dx(), tr.dy())
 
 
+# Generic family names from fontconfig (Linux). Windows has no such aliases: there "Sans Serif" ends up as the
+# old bitmap font MS Sans Serif, without outlines. Texts keep the generic name, so files stay portable.
+_WINDOWS_FAMILIES = {"sans serif": "Arial", "sans-serif": "Arial", "sans": "Arial", "serif": "Times New Roman",
+                     "monospace": "Courier New", "mono": "Courier New"}
+
+
+def qfont(family):
+    """QFont for a family name as stored in texts and options; generic names become a real font on Windows."""
+    import sys
+    if sys.platform == "win32" and family:
+        family = _WINDOWS_FAMILIES.get(family.strip().lower(), family)
+    return QFont(family)
+
+
 def _font(style, px_per_pt):
-    f = QFont(style["family"])
+    f = qfont(style["family"])
     size = style["size"] * (px_per_pt if style.get("units", "pt") == "pt" else 1.0)
     f.setPixelSize(max(1, round(size)))
     if "weight" in style:

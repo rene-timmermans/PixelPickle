@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 
 app = QApplication(sys.argv)
 from pixelpickle import autosave, corefonts, paths, userdata  # noqa: E402
+from pixelpickle.paths import native, same_file  # noqa: E402
 
 # 1 an explicitly set XDG folder wins on every platform (the tests rely on it)
 assert paths.data_home() == os.environ["XDG_DATA_HOME"]
@@ -32,7 +33,13 @@ else:
 os.environ.update(saved)
 assert os.path.isdir(paths.pictures_dir())
 assert not paths.frozen()
-print("1 folders: XDG override, platform defaults and the Pictures folder")
+here = os.path.abspath(__file__)
+assert same_file(here, os.path.join(os.path.dirname(here), ".", os.path.basename(here)))
+if paths.WINDOWS:
+    assert native(here.replace("\\", "/")) == here and same_file(here.upper(), here)
+else:
+    assert native("a/../b.png") == "a/../b.png", "Linux paths stay exactly as given"
+print("1 folders: XDG override, platform defaults, the Pictures folder and path comparison")
 
 # 2 pid_alive only looks: a running process stays running (os.kill(pid, 0) would end it on Windows)
 assert paths.pid_alive(os.getpid())
@@ -57,4 +64,17 @@ d = os.path.join(autosave.base_dir(), str(os.getpid()))
 os.makedirs(d, exist_ok=True)
 assert all(folder != d for folder, _ in autosave.leftovers())
 print("3 autosave: own folder is skipped")
+# 4 generic font names become a real outline font on Windows; elsewhere they stay as they are
+from pixelpickle import textlayer  # noqa: E402
+real = sys.platform
+try:
+    sys.platform = "win32"
+    assert textlayer.qfont("Sans Serif").family() == "Arial"
+    assert textlayer.qfont("monospace").family() == "Courier New"
+    assert textlayer.qfont("Georgia").family() == "Georgia"
+    sys.platform = "linux"
+    assert textlayer.qfont("Sans Serif").family() == "Sans Serif"
+finally:
+    sys.platform = real
+print("4 fonts: generic names mapped on Windows only")
 print("OK")

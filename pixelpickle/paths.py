@@ -42,6 +42,17 @@ def pictures_dir():
     return path if path and os.path.isdir(path) else os.path.expanduser("~")
 
 
+def native(path):
+    """A path as Windows shows it (backslashes, absolute): Qt file dialogs and dropped files give forward
+    slashes there. On Linux the path stays exactly as it was given."""
+    return os.path.abspath(path) if WINDOWS and path else path
+
+
+def same_file(a, b):
+    """Do two paths name the same file? On Windows case and slash direction do not matter."""
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
 def pid_alive(pid):
     """Is a process with this number still running? Never disturbs the process.
     (On Windows os.kill(pid, 0) would terminate it, so that is not used there.)"""

@@ -1,9 +1,10 @@
 """Text tool."""
 from PySide6.QtCore import QRect, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QPainterPath
+from PySide6.QtGui import QColor, QPainterPath
 from PySide6.QtWidgets import QFontComboBox, QLabel
 
 from ..document import Layer, new_image
+from ..textlayer import qfont
 from .base import LB, Tool, check, combo, draw_dashed, spin
 
 
@@ -24,7 +25,7 @@ class TextTool(Tool):
     def options(self):
         m = self.main
         f = QFontComboBox()
-        f.setCurrentFont(QFont(m.opts["font"]))
+        f.setCurrentFont(qfont(m.opts["font"]))
         f.currentFontChanged.connect(lambda font: (m.opts.__setitem__("font", font.family()), self.refresh()))
         out = [QLabel("Lettertype:"), f]
         for part in (spin(m, "font_size", "Grootte:", 1, 2000), combo(m, "text_units", "Eenheden:", ["Punten", "Pixels"]),

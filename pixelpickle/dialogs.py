@@ -799,7 +799,8 @@ class TextEntryDialog(QDialog):
         fam = f.fontFamilies()[0] if f.hasProperty(P.FontFamilies) and f.fontFamilies() else self._base("family")
         if fam:
             self.font_box.blockSignals(True)
-            self.font_box.setCurrentFont(QFont(fam))
+            from .textlayer import qfont
+            self.font_box.setCurrentFont(qfont(fam))
             self.font_box.blockSignals(False)
         from PySide6.QtGui import QIcon, QPainter as _QP, QPixmap
         col = f.foreground().color() if f.hasProperty(P.ForegroundBrush) else QColor(*(self._base("fill") or (0, 0, 0)))

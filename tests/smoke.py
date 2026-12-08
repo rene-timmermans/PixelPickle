@@ -99,7 +99,8 @@ assert md.color() == QColor(0x12, 0x34, 0x56) and md.sp["r"].value() == 0x12
 w.set_none(False, True); drag(T[0xd102], [P(10, 10), P(60, 60)]); w.set_none(False, False)
 w.export_gif()
 from PIL import Image
-g = Image.open(os.path.join(_TMP, "export.gif")); assert g.format == "GIF"
+with Image.open(os.path.join(_TMP, "export.gif")) as g:  # closed again: Windows cannot replace an open file
+    assert g.format == "GIF"
 doc.layers[0].lock_alpha = True; drag(T[0xd0b0], [P(10, 10), P(50, 50)]); doc.layers[0].lock_alpha = False
 assert doc.layers[0].image.pixelColor(30, 30).alpha() == 255, "locked transparency"
 drag(T[0xd011], [P(200, 150), P(220, 160)])   # select: move

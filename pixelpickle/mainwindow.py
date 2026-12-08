@@ -16,7 +16,7 @@ from . import imageops as ops
 from .canvas import Canvas
 from .document import BG_NAMES, Document, Layer, new_image, paint_layer, raster_name
 from .i18n import tr
-from .paths import frozen, pictures_dir
+from .paths import frozen, native, pictures_dir, same_file
 from .materials import MaterialsPalette
 from .palettes import HistoryPalette, LayersPalette
 from .psplayout import STANDARD_TOOLBAR, TOOLBAR, load_layout
@@ -1032,8 +1032,9 @@ class MainWindow(QMainWindow):
             self.open_path(p)
 
     def open_path(self, path):
+        path = native(path)
         for sw in self.mdi.subWindowList():
-            if sw.canvas.doc.path and os.path.abspath(sw.canvas.doc.path) == os.path.abspath(path):
+            if sw.canvas.doc.path and same_file(sw.canvas.doc.path, path):
                 self.mdi.setActiveSubWindow(sw)
                 return
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
@@ -1143,7 +1144,7 @@ class MainWindow(QMainWindow):
         return [p for p in v if isinstance(p, str) and len(p) > 1 and os.path.isabs(p)]
 
     def _add_recent(self, path):
-        rec = [p for p in self._recent() if p != path]
+        rec = [p for p in self._recent() if not same_file(p, path)]
         self.settings.setValue("recent", [path] + rec[:9])
 
     def _fill_recent(self):
@@ -1496,6 +1497,7 @@ class MainWindow(QMainWindow):
                 return False
             if not os.path.splitext(path)[1]:
                 path += "." + flt.split("*.")[1].split(" ")[0].rstrip(")")
+            path = native(path)
             ext = os.path.splitext(path)[1].lower()
         if ext not in fileio.LAYERED and len(doc.layers) > 1:
             r = QMessageBox.question(self, APP, "Dit formaat kan geen lagen bewaren. De afbeelding wordt "

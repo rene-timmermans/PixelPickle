@@ -468,6 +468,7 @@ def render_text_shapes(shapes, W, H, px_per_pt=1.0):
     """Draw PSP text objects: start of the baseline at the anchor point, then the shape matrix."""
     from PySide6.QtCore import QPointF
     from PySide6.QtGui import QFont, QFontMetricsF, QPainter, QPainterPath, QPen, QTransform
+    from .textlayer import qfont
     img = new_image(W, H)
     p = QPainter(img)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -481,7 +482,7 @@ def render_text_shapes(shapes, W, H, px_per_pt=1.0):
         x = y = 0.0
         line_h = 0.0
         for f, stroke, fill, chunk in sh["runs"]:
-            font = QFont(f["family"])
+            font = qfont(f["family"])
             font.setPixelSize(max(1, round(f["size"] * (px_per_pt if f["points"] else 1.0))))
             font.setWeight(QFont.Weight(min(1000, max(1, int(f["weight"])))))
             fm = QFontMetricsF(font)
