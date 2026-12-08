@@ -171,6 +171,9 @@ Arabisch (van rechts naar links). Bij de eerste start is de taal Engels. Kies ee
 
 ## Wat er nieuw is
 
+**1.8.1** Minder geheugengebruik bij lang werken: gesloten vensters (zoals effectvensters met hun voorbeeld) en de
+instellingen van eerder gekozen gereedschappen bleven tot het afsluiten in het geheugen staan.
+
 **1.8.0** PixelPickle is er nu ook voor Windows 10 en 11: een installer die zonder beheerdersrechten installeert, en
 een zip om zonder installatie te gebruiken. Tekst gebruikt op Windows standaard een echt vectorlettertype, zodat
 tekst, tekst in curven en patronen in tekst goed werken. De augurk in Over PixelPickle heeft zijn

@@ -170,6 +170,9 @@ Arabic (right to left). The language on first launch is English. Choose another 
 
 ## What's new
 
+**1.8.1** Less memory use during long sessions: closed windows (such as effect windows with their preview) and the
+options of previously chosen tools stayed in memory until exit.
+
 **1.8.0** PixelPickle is now also available for Windows 10 and 11: an installer that needs no administrator rights,
 and a zip to use without installing. Among other things, the default font on Windows is now a real outline font, so
 text, text to curves and patterns in text work properly. The pickle in About PixelPickle has its eyes, eyebrows and
