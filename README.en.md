@@ -170,6 +170,9 @@ Arabic (right to left). The language on first launch is English. Choose another 
 
 ## What's new
 
+**1.8.2** The menu entry and the package descriptions are in English, with a Dutch translation in the menu. The
+Windows files now have lowercase names, like the other packages.
+
 **1.8.1** Less memory use during long sessions: closed windows (such as effect windows with their preview) and the
 options of previously chosen tools stayed in memory until exit.
 

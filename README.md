@@ -171,6 +171,9 @@ Arabisch (van rechts naar links). Bij de eerste start is de taal Engels. Kies ee
 
 ## Wat er nieuw is
 
+**1.8.2** Het menu-item en de pakketomschrijvingen zijn in het Engels, met een Nederlandse vertaling in het menu. De
+bestanden voor Windows hebben nu kleine letters in hun naam, net als de andere pakketten.
+
 **1.8.1** Minder geheugengebruik bij lang werken: gesloten vensters (zoals effectvensters met hun voorbeeld) en de
 instellingen van eerder gekozen gereedschappen bleven tot het afsluiten in het geheugen staan.
 

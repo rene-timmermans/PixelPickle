@@ -1,6 +1,6 @@
 # Package description for PixelPickle. Build: run  makepkg  in this folder (or use ../tools/build_package.sh)
 pkgname=pixelpickle
-pkgver=1.8.1
+pkgver=1.8.2
 pkgrel=1
 pkgdesc="Photo editor for Linux with a clear, familiar tool layout"
 arch=('any')
