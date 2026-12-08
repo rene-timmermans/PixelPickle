@@ -1,7 +1,7 @@
 Name:           pixelpickle
 Version:        %{pp_version}
 Release:        1%{?dist}
-Summary:        Fotobewerker voor Linux met een begrijpelijke en vertrouwde indeling van de gereedschappen
+Summary:        Photo editor for Linux with a clear, familiar tool layout
 License:        GPL-3.0-or-later
 URL:            https://github.com/rene-timmermans/PixelPickle
 Source0:        pixelpickle-%{version}.tar.gz
@@ -13,14 +13,13 @@ Requires:       python3-pillow
 Recommends:     google-noto-sans-fonts
 Recommends:     google-noto-sans-cjk-fonts
 Recommends:     google-noto-sans-arabic-fonts
-# Python bestanden staan buiten site-packages; geen automatische bytecode/afhankelijkheden afleiden
+# The Python files live outside site-packages: do not byte-compile them or derive dependencies from them
 %global __brp_python_bytecompile %{nil}
 %global __requires_exclude_from ^%{_datadir}/pixelpickle/.*$
 
 %description
-PixelPickle is een fotobewerker voor Linux met een begrijpelijke en vertrouwde indeling van
-menu's, gereedschappen en sneltoetsen: lagen, maskers, aanpassingslagen, selecties, retoucheren
-en ruim 140 effecten.
+PixelPickle is a photo editor for Linux with a clear, familiar layout of menus, tools and
+shortcuts: layers, masks, adjustment layers, selections, retouching and more than 140 effects.
 
 %prep
 %setup -q

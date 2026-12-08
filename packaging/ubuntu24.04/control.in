@@ -7,7 +7,10 @@ Maintainer: rtimmermans <rtimmermans@infodatek.com>
 Depends: python3 (>= 3.12), python3 (<< 3.13), python3-numpy, python3-pil, libc6 (>= 2.39), libstdc++6, libgcc-s1, libegl1, libgl1, libopengl0, libglib2.0-0t64, libdbus-1-3, libgssapi-krb5-2, libfontconfig1, libfreetype6, libx11-6, libx11-xcb1, libxcb1, libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-randr0, libxcb-render0, libxcb-render-util0, libxcb-shape0, libxcb-shm0, libxcb-sync1, libxcb-xfixes0, libxcb-xkb1, libxext6, libxi6, libxkbcommon0, libxkbcommon-x11-0, libxrender1, libwayland-client0, libwayland-cursor0, libwayland-egl1, libsm6, libice6, libzstd1, zlib1g
 Recommends: fonts-noto-core, fonts-noto-cjk
 Homepage: https://github.com/rene-timmermans/PixelPickle
-Description: PixelPickle fotobewerker voor Ubuntu 24.04
- Fotobewerker met lagen, selecties, retoucheren en ruim 140 effecten.
- Dit pakket bevat een eigen Qt/PySide6 voor Ubuntu 24.04; er zijn
- geen extra pakketbronnen of Python-installatiestappen nodig.
+Description: Photo editor for Linux with a clear, familiar tool layout
+ PixelPickle is a photo editor for Linux with a clear, familiar layout of
+ menus, tools and shortcuts: layers, masks, adjustment layers, selections,
+ retouching and more than 140 effects.
+ .
+ This package for Ubuntu 24.04 includes its own Qt/PySide6; no extra
+ package sources or Python installation steps are needed.

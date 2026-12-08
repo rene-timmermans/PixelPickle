@@ -1,12 +1,15 @@
 [Desktop Entry]
 Type=Application
 Name=PixelPickle
-GenericName=Fotobewerker
-Comment=Fotobewerker voor Linux met een begrijpelijke en vertrouwde indeling van de gereedschappen
+GenericName=Photo Editor
+GenericName[nl]=Fotobewerker
+Comment=Photo editor with a clear, familiar tool layout
+Comment[nl]=Fotobewerker met een begrijpelijke en vertrouwde indeling van de gereedschappen
 Exec=pixelpickle %F
 Icon=pixelpickle
 Terminal=false
 Categories=Graphics;2DGraphics;RasterGraphics;Photography;
 MimeType=image/png;image/jpeg;image/bmp;image/tiff;image/webp;image/gif;image/x-tga;image/openraster;
-Keywords=foto;afbeelding;bewerken;lagen;fotobewerker;tekenen;
+Keywords=photo;image;edit;layers;draw;
+Keywords[nl]=foto;afbeelding;bewerken;lagen;tekenen;
 StartupWMClass=pixelpickle

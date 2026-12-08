@@ -1,15 +1,15 @@
-# Pakketbeschrijving voor PixelPickle. Bouwen: in deze map  makepkg  (of via ../tools/build_package.sh)
+# Package description for PixelPickle. Build: run  makepkg  in this folder (or use ../tools/build_package.sh)
 pkgname=pixelpickle
 pkgver=1.8.1
 pkgrel=1
-pkgdesc="Fotobewerker voor Linux met een begrijpelijke en vertrouwde indeling van de gereedschappen"
+pkgdesc="Photo editor for Linux with a clear, familiar tool layout"
 arch=('any')
 url="https://github.com/rene-timmermans/PixelPickle"
 license=('GPL-3.0-or-later')
 depends=('python' 'pyside6' 'python-numpy' 'python-pillow')
-optdepends=('noto-fonts: standaard lettertype voor tekst'
-            'noto-fonts-cjk: Chinese tekens in de Chinese vertaling'
-            'ttf-dejavu: extra lettertypen')
+optdepends=('noto-fonts: default font for text'
+            'noto-fonts-cjk: Chinese characters in the Chinese translation'
+            'ttf-dejavu: extra fonts')
 source=("pixelpickle-${pkgver}.tar.gz")
 sha256sums=('SKIP')
 

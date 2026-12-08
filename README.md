@@ -4,7 +4,7 @@
 
 <img src="pixelpickle/data/icons/pixelpickle-256.png" width="64" alt="PixelPickle-icoon">
 
-Fotobewerker voor Linux met een begrijpelijke en vertrouwde indeling van de gereedschappen. Menu's,
+Fotobewerker voor Linux en Windows met een begrijpelijke en vertrouwde indeling van de gereedschappen. Menu's,
 gereedschappen en sneltoetsen staan op vaste, logische plekken, zodat je direct aan de slag kunt en
 niet hoeft te zoeken.
 
@@ -147,12 +147,12 @@ op Ubuntu 24.04, inclusief starten met een X11-scherm. De gebundelde Qt-versie s
 
 ### Windows 10 en 11
 
-Download `PixelPickle-<versie>-windows-x64-setup.exe` en start het. Je hebt geen beheerdersrechten nodig:
+Download `pixelpickle-<versie>-windows-x64-setup.exe` en start het. Je hebt geen beheerdersrechten nodig:
 PixelPickle komt standaard alleen voor jouw account in `%LOCALAPPDATA%\Programs\PixelPickle`; op de eerste
 pagina kun je ook kiezen voor alle gebruikers. Daarna staat PixelPickle in het startmenu en bij
 **Openen met** voor afbeeldingen. Verwijderen gaat via **Instellingen > Apps**.
 
-Liever zonder installatie? Pak `PixelPickle-<versie>-windows-x64.zip` uit en start `PixelPickle.exe`.
+Liever zonder installatie? Pak `pixelpickle-<versie>-windows-x64.zip` uit en start `PixelPickle.exe`.
 
 Het programma is (nog) niet digitaal ondertekend. Windows SmartScreen kan daarom bij de eerste start
 waarschuwen; kies dan **Meer informatie > Toch uitvoeren**. Instellingen staan in het register onder

@@ -1,10 +1,10 @@
-"""Tekent het PixelPickle icoon (een augurk van pixels) als PNG in meerdere formaten."""
+"""Draws the PixelPickle icon (a pickle made of pixels) as PNG in several sizes."""
 import sys
 
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPen
 
-# 16 x 16 pixelkunst: . = leeg, D = donkergroen (rand), G = groen, L = lichtgroen, S = glans, B = bobbel
+# 16 x 16 pixel art: . = empty, D = dark green (outline), G = green, L = light green, S = shine, B = bump
 ART = [
     "................",
     "..........DDD...",
@@ -37,7 +37,7 @@ for size in (16, 32, 48, 64, 128, 256):
         for x, ch in enumerate(row):
             if ch in COLORS:
                 p.fillRect(QRectF(x * cell, y * cell, cell + 0.01, cell + 0.01), COLORS[ch])
-    if size >= 48:  # fijne pixelrasterlijntjes geven het 'pixel' karakter
+    if size >= 48:  # fine pixel grid lines give it the 'pixel' look
         p.setPen(QPen(QColor(0, 0, 0, 28), 1))
         for y, row in enumerate(ART):
             for x, ch in enumerate(row):

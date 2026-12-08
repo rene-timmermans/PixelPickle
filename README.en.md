@@ -4,7 +4,7 @@
 
 <img src="pixelpickle/data/icons/pixelpickle-256.png" width="64" alt="PixelPickle icon">
 
-A photo editor for Linux with a clear, familiar tool layout. Menus,
+A photo editor for Linux and Windows with a clear, familiar tool layout. Menus,
 tools and keyboard shortcuts have fixed, logical places, so you can get started
 without having to search.
 
@@ -147,12 +147,12 @@ on Ubuntu 24.04, including startup with an X11 display. The bundled Qt version i
 
 ### Windows 10 and 11
 
-Download `PixelPickle-<version>-windows-x64-setup.exe` and run it. No administrator rights are needed:
+Download `pixelpickle-<version>-windows-x64-setup.exe` and run it. No administrator rights are needed:
 by default PixelPickle is installed for your account only, in `%LOCALAPPDATA%\Programs\PixelPickle`; the first
 page also offers installing for all users. PixelPickle then appears in the Start menu and under **Open with**
 for images. Uninstall it through **Settings > Apps**.
 
-Prefer not to install? Extract `PixelPickle-<version>-windows-x64.zip` and run `PixelPickle.exe`.
+Prefer not to install? Extract `pixelpickle-<version>-windows-x64.zip` and run `PixelPickle.exe`.
 
 The program is not digitally signed (yet), so Windows SmartScreen may warn on first launch; choose
 **More info > Run anyway**. Settings are stored in the registry under `HKEY_CURRENT_USER\Software\PixelPickle`;
@@ -288,6 +288,6 @@ zooming and panning in the effect preview, and automatic scrolling near the edge
 
 **0.1** First version: menus, tools, layers and effects.
 
-## Licence
+## License
 
 PixelPickle is free software under the [GNU General Public License v3.0 or later](LICENSE).

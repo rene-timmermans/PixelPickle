@@ -2,8 +2,8 @@
 # environment of that distribution, tests whether PixelPickle starts (--selftest) and attaches them to the release.
 # In addition the full test suite runs (tests.yml); the installers are only attached to the release
 # if all of those pass as well.
-# Started by hand (Actions > Pakketten bouwen > Run workflow) it builds and tests without publishing.
-name: Pakketten bouwen
+# Started by hand (Actions > Build packages > Run workflow) it builds and tests without publishing.
+name: Build packages
 
 on:
   release:
@@ -20,7 +20,7 @@ jobs:
   tests:
     uses: ./.github/workflows/tests.yml
 
-  bron:
+  source:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
@@ -28,33 +28,33 @@ jobs:
       - uses: actions/checkout@v4
       - id: v
         run: echo "version=$(sed -n 's/^__version__ = \"\(.*\)\"/\1/p' pixelpickle/__init__.py)" >> "$GITHUB_OUTPUT"
-      - name: Versie moet bij de release passen
+      - name: Version must match the release
         if: github.event_name == 'release'
         run: test "${{ github.event.release.tag_name }}" = "v${{ steps.v.outputs.version }}"
       - run: tools/make_source_tarball.sh
       - uses: actions/upload-artifact@v4
-        with: { name: bron, path: dist/pixelpickle-*.tar.gz }
+        with: { name: source, path: dist/pixelpickle-*.tar.gz }
 
   arch:
-    needs: bron
+    needs: source
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
       - run: pacman -Syu --noconfirm --needed base-devel pyside6 python-numpy python-pillow
       - uses: actions/download-artifact@v4
-        with: { name: bron }
-      - name: Bouwen (makepkg mag niet als root)
+        with: { name: source }
+      - name: Build (makepkg must not run as root)
         run: |
-          VER=${{ needs.bron.outputs.version }}
+          VER=${{ needs.source.outputs.version }}
           tar xzf pixelpickle-$VER.tar.gz
-          useradd -m bouwer
-          mkdir /home/bouwer/pkg
-          cp pixelpickle-$VER.tar.gz pixelpickle-$VER/packaging/PKGBUILD /home/bouwer/pkg/
-          sed -i "s/^pkgver=.*/pkgver=$VER/" /home/bouwer/pkg/PKGBUILD
-          chown -R bouwer /home/bouwer/pkg
-          su bouwer -c "cd /home/bouwer/pkg && makepkg -f --noconfirm"
-          cp /home/bouwer/pkg/pixelpickle-*.pkg.tar.zst .
-      - name: Installeren en testen
+          useradd -m builder
+          mkdir /home/builder/pkg
+          cp pixelpickle-$VER.tar.gz pixelpickle-$VER/packaging/PKGBUILD /home/builder/pkg/
+          sed -i "s/^pkgver=.*/pkgver=$VER/" /home/builder/pkg/PKGBUILD
+          chown -R builder /home/builder/pkg
+          su builder -c "cd /home/builder/pkg && makepkg -f --noconfirm"
+          cp /home/builder/pkg/pixelpickle-*.pkg.tar.zst .
+      - name: Install and test
         run: |
           pacman -U --noconfirm pixelpickle-*.pkg.tar.zst
           pixelpickle --selftest
@@ -62,15 +62,15 @@ jobs:
         with: { name: arch, path: pixelpickle-*.pkg.tar.zst }
 
   debian:
-    needs: bron
+    needs: source
     runs-on: ubuntu-latest
     container: debian:trixie
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: bron }
-      - name: Bouwen (.deb)
+        with: { name: source }
+      - name: Build (.deb)
         run: |
-          VER=${{ needs.bron.outputs.version }}
+          VER=${{ needs.source.outputs.version }}
           tar xzf pixelpickle-$VER.tar.gz
           cd pixelpickle-$VER
           sh packaging/stage.sh ../root
@@ -79,7 +79,7 @@ jobs:
           echo "Installed-Size: $(du -sk ../root/usr | cut -f1)" >> ../root/DEBIAN/control
           cd ..
           dpkg-deb --root-owner-group --build root pixelpickle_${VER}-1_all.deb
-      - name: Installeren en testen
+      - name: Install and test
         run: |
           apt-get update
           apt-get install -y ./pixelpickle_*_all.deb qt6-qpa-plugins
@@ -98,29 +98,29 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: debian }
-      - name: Hetzelfde .deb op Ubuntu installeren en testen
+      - name: Install and test the same .deb on Ubuntu
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y ./pixelpickle_*_all.deb qt6-qpa-plugins
           pixelpickle --selftest
 
   fedora:
-    needs: bron
+    needs: source
     runs-on: ubuntu-latest
     container: fedora:latest
     steps:
       - run: dnf install -y rpm-build
       - uses: actions/download-artifact@v4
-        with: { name: bron }
-      - name: Bouwen (.rpm)
+        with: { name: source }
+      - name: Build (.rpm)
         run: |
-          VER=${{ needs.bron.outputs.version }}
+          VER=${{ needs.source.outputs.version }}
           mkdir -p ~/rpmbuild/SOURCES
           cp pixelpickle-$VER.tar.gz ~/rpmbuild/SOURCES/
           tar xzf pixelpickle-$VER.tar.gz pixelpickle-$VER/packaging/fedora/pixelpickle.spec
           rpmbuild -bb --define "pp_version $VER" pixelpickle-$VER/packaging/fedora/pixelpickle.spec
           cp ~/rpmbuild/RPMS/noarch/pixelpickle-*.rpm .
-      - name: Installeren en testen
+      - name: Install and test
         run: |
           dnf install -y ./pixelpickle-*.rpm
           pixelpickle --selftest
@@ -128,7 +128,7 @@ jobs:
         with: { name: fedora, path: pixelpickle-*.rpm }
 
   ubuntu-2404:
-    needs: bron
+    needs: source
     strategy:
       fail-fast: false
       matrix:
@@ -137,16 +137,16 @@ jobs:
     container: ubuntu:24.04
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: bron }
-      - name: Ubuntu 24.04 installer met eigen Qt bouwen
+        with: { name: source }
+      - name: Build the Ubuntu 24.04 installer with bundled Qt
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3-pip ca-certificates
-          tar xzf pixelpickle-${{ needs.bron.outputs.version }}.tar.gz
-          cd pixelpickle-${{ needs.bron.outputs.version }}
+          tar xzf pixelpickle-${{ needs.source.outputs.version }}.tar.gz
+          cd pixelpickle-${{ needs.source.outputs.version }}
           bash tools/build_ubuntu2404_deb.sh
           cp dist/*.deb ..
-      - name: Installeren en testen als gewone gebruiker, ook met X11
+      - name: Install and test as a regular user, also with X11
         run: |
           DEBIAN_FRONTEND=noninteractive apt-get install -y ./pixelpickle_*ubuntu24.04_*.deb xvfb xauth
           find /opt/pixelpickle/vendor/PySide6/Qt/plugins/platforms -name '*.so' -exec ldd {} \; > /tmp/qt-libraries.txt
@@ -163,29 +163,29 @@ jobs:
           path: pixelpickle_*ubuntu24.04_*.deb
 
   windows:
-    needs: bron
+    needs: source
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - name: Inno Setup aanwezig?
+      - name: Make sure Inno Setup is present
         shell: pwsh
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
-      - name: Programma, zip en installer bouwen
+      - name: Build program, zip and installer
         shell: pwsh
         run: tools\build_windows.ps1 -Python python
-      - name: Versie moet kloppen
+      - name: Check the version in the file names
         shell: pwsh
         run: |
-          $v = "${{ needs.bron.outputs.version }}"
-          if (-not (Test-Path "dist\PixelPickle-$v-windows-x64-setup.exe")) { throw "installer for $v missing" }
-          if (-not (Test-Path "dist\PixelPickle-$v-windows-x64.zip")) { throw "zip for $v missing" }
-      - name: Installeren als gewone gebruiker, starten en weer verwijderen
+          $v = "${{ needs.source.outputs.version }}"
+          if (-not (Test-Path "dist\pixelpickle-$v-windows-x64-setup.exe")) { throw "installer for $v missing" }
+          if (-not (Test-Path "dist\pixelpickle-$v-windows-x64.zip")) { throw "zip for $v missing" }
+      - name: Install as a regular user, start and uninstall
         shell: pwsh
         run: |
-          $setup = Get-ChildItem dist\PixelPickle-*-windows-x64-setup.exe | Select-Object -First 1
+          $setup = Get-ChildItem dist\pixelpickle-*-windows-x64-setup.exe | Select-Object -First 1
           $p = Start-Process $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /LOG=install.log" -Wait -PassThru
           if ($p.ExitCode) { Get-Content install.log; throw "setup exit code $($p.ExitCode)" }
           $exe = "$env:LOCALAPPDATA\Programs\PixelPickle\PixelPickle.exe"
@@ -208,10 +208,10 @@ jobs:
           Start-Sleep -Seconds 3   # the uninstaller removes itself after it exits
           if (Test-Path $exe) { throw "PixelPickle.exe still present after uninstall" }
           if (Test-Path "HKCU:\Software\Classes\Applications\PixelPickle.exe") { throw "Open with entry left behind" }
-      - name: Zip zonder installatie ook testen
+      - name: Test the zip without installing
         shell: pwsh
         run: |
-          $zip = Get-ChildItem dist\PixelPickle-*-windows-x64.zip | Select-Object -First 1
+          $zip = Get-ChildItem dist\pixelpickle-*-windows-x64.zip | Select-Object -First 1
           Expand-Archive $zip.FullName -DestinationPath ziptest
           $env:QT_QPA_PLATFORM = "offscreen"
           $r = Start-Process ziptest\PixelPickle\PixelPickle.exe -ArgumentList "--selftest" -Wait -PassThru
@@ -220,19 +220,19 @@ jobs:
         with:
           name: windows
           path: |
-            dist/PixelPickle-*-windows-x64-setup.exe
-            dist/PixelPickle-*-windows-x64.zip
+            dist/pixelpickle-*-windows-x64-setup.exe
+            dist/pixelpickle-*-windows-x64.zip
 
-  publiceren:
+  publish:
     if: github.event_name == 'release'
     needs: [tests, arch, debian, ubuntu-test, ubuntu-2404, fedora, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
-        with: { path: pakketten, merge-multiple: true }
-      - name: Installers bij de release zetten
+        with: { path: packages, merge-multiple: true }
+      - name: Attach the installers to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ls -la pakketten
-          gh release upload "${{ github.event.release.tag_name }}" pakketten/* --clobber -R "${{ github.repository }}"
+          ls -la packages
+          gh release upload "${{ github.event.release.tag_name }}" packages/* --clobber -R "${{ github.repository }}"

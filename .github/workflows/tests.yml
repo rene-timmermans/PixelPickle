@@ -41,9 +41,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Benodigdheden installeren
+      - name: Install requirements
         run: ${{ matrix.setup }}
-      - name: Alle tests
+      - name: All tests
         run: sh tools/run_tests.sh python3
 
   windows:
@@ -56,9 +56,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - name: Benodigdheden installeren (dezelfde versies als in het Windows-programma)
+      - name: Install requirements (the versions bundled in the Windows program)
         shell: bash
         run: python -m pip install $(grep -E '^[A-Za-z]' packaging/windows/requirements.txt | grep -v '^pyinstaller')
-      - name: Alle tests
+      - name: All tests
         shell: bash
         run: sh tools/run_tests.sh python

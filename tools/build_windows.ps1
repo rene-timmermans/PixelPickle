@@ -47,7 +47,7 @@ if (Test-Path dist\PixelPickle) { Remove-Item -Recurse -Force dist\PixelPickle }
 if ($LASTEXITCODE) { throw "PyInstaller failed" }
 Copy-Item LICENSE dist\PixelPickle\LICENSE.txt
 
-$Zip = "dist\PixelPickle-$Version-windows-x64.zip"
+$Zip = "dist\pixelpickle-$Version-windows-x64.zip"
 if (Test-Path $Zip) { Remove-Item $Zip }
 Compress-Archive -Path dist\PixelPickle -DestinationPath $Zip
 Write-Host $Zip
@@ -61,5 +61,5 @@ if (-not $NoInstaller) {
     if (-not $Iscc) { throw "Inno Setup 6 (ISCC.exe) not found; install it or use -NoInstaller" }
     & $Iscc /Q "/DAppVersion=$Version" "/DAppFiles=$Root\dist\PixelPickle" "/DOutputDir=$Root\dist" packaging\windows\pixelpickle.iss
     if ($LASTEXITCODE) { throw "Inno Setup failed" }
-    Write-Host "dist\PixelPickle-$Version-windows-x64-setup.exe"
+    Write-Host "dist\pixelpickle-$Version-windows-x64-setup.exe"
 }
