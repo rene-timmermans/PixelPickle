@@ -6,7 +6,7 @@ import traceback
 import numpy as np
 from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, QSettings, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QColor, QFont, QIcon, QImage, QKeySequence, QPainter, QPixmap, QTransform
-from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QDockWidget, QFileDialog, QHBoxLayout,
+from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QDialog, QDockWidget, QFileDialog, QHBoxLayout,
                                QInputDialog, QLabel,
                                QMainWindow, QMdiArea, QMdiSubWindow, QMenu, QMessageBox,
                                QStatusBar, QToolBar, QToolButton, QVBoxLayout, QWidget)
@@ -578,12 +578,27 @@ class MainWindow(QMainWindow):
 
     # ================================================================ helpers
     def _run(self, fn, cid=None):
+        before = self._own_dialogs()
         try:
             fn()
             if cid not in (0xe128, 0xe12b, 0xe12c, None):
                 self.last_command = fn
         except Exception as e:
             self.report_error(e)
+        finally:
+            self._drop_closed_dialogs(before)
+
+    def _own_dialogs(self):
+        return self.findChildren(QDialog, options=Qt.FindChildOption.FindDirectChildrenOnly)
+
+    def _drop_closed_dialogs(self, before):
+        """Dialogs have the main window as parent, so closing only hides them: every window ever opened (with
+        its preview images) would stay in memory until exit. Delete the ones this command opened and that are
+        closed again; windows that stay open (such as the text window) are left alone. Only after the command,
+        so its code can still read the values from the dialog."""
+        for dlg in self._own_dialogs():
+            if not dlg.isVisible() and not any(dlg is b for b in before):
+                dlg.deleteLater()
 
     def run_command(self, cid):
         """Run a menu command as if it was chosen (if it exists and is available)."""
@@ -731,7 +746,13 @@ class MainWindow(QMainWindow):
     def _build_options(self, tool):
         """Fill the options bar with the settings of a tool."""
         self._idle_opts = False
+        # clear() only removes the actions; the widgets of the previous tool would stay behind as hidden
+        # windows without a parent, a few more with every tool change, so delete them explicitly
+        old = [self.opt_bar.widgetForAction(a) for a in self.opt_bar.actions()]
         self.opt_bar.clear()
+        for wdg in old:
+            if wdg is not None:
+                wdg.deleteLater()
         widgets, self.tool_opt_keys = recorded_keys(tool)
         # at the front only a large icon of the tool (the name is in the tooltip and the status bar);
         # this way the rest of the options starts at the same place for every tool
@@ -1764,20 +1785,26 @@ class MainWindow(QMainWindow):
             if eff is None:
                 return
             dlg = EffectDialog(self, d, eff, dict(l.adjust[1]), mode="params")
-            if dlg.exec():
-                d.push_undo("Aanpassingslaag bewerken")
-                l.adjust = (l.adjust[0], dlg.params())
-                d.changed.emit(QRect())
-                d.structureChanged.emit()
+            try:  # also opened by double-clicking the layer, outside _run
+                if dlg.exec():
+                    d.push_undo("Aanpassingslaag bewerken")
+                    l.adjust = (l.adjust[0], dlg.params())
+                    d.changed.emit(QRect())
+                    d.structureChanged.emit()
+            finally:
+                dlg.deleteLater()
             return
         dlg = dialogs.LayerPropertiesDialog(self, l, d)
-        if dialogs.exec_live(dlg, self):
-            d.push_undo("Laageigenschappen")
-            for k, v in dlg.values().items():
-                setattr(l, k, v)
-            d.structureChanged.emit()
-            d.changed.emit(QRect())
-            d.titleChanged.emit()
+        try:
+            if dialogs.exec_live(dlg, self):
+                d.push_undo("Laageigenschappen")
+                for k, v in dlg.values().items():
+                    setattr(l, k, v)
+                d.structureChanged.emit()
+                d.changed.emit(QRect())
+                d.titleChanged.emit()
+        finally:
+            dlg.deleteLater()
 
     def mask_from_image(self):
         dlg = dialogs.MaskFromImageDialog(self)
@@ -1891,9 +1918,12 @@ class MainWindow(QMainWindow):
         layer = Layer(eff.name, new_image(d.w, d.h, QColor(255, 255, 255)))
         if eff.params:
             dlg = EffectDialog(self, d, eff, None, mode="params")
-            if not dlg.exec():
-                return
-            params = dlg.params()
+            try:  # also called from outside the menus (layer palette), so not cleaned up by _run
+                if not dlg.exec():
+                    return
+                params = dlg.params()
+            finally:
+                dlg.deleteLater()
         else:
             params = {}
         layer.adjust = (eff_cid, params)
