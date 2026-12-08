@@ -1,4 +1,4 @@
-# Builds the installers for Arch, Debian/Ubuntu and Fedora on every release, installs them in a real
+# Builds the installers for Arch, Debian/Ubuntu, Fedora and Windows on every release, installs them in a real
 # environment of that distribution, tests whether PixelPickle starts (--selftest) and attaches them to the release.
 # In addition the full test suite runs (tests.yml); the installers are only attached to the release
 # if all of those pass as well.
@@ -162,9 +162,70 @@ jobs:
           name: ubuntu-2404-${{ matrix.runner }}
           path: pixelpickle_*ubuntu24.04_*.deb
 
+  windows:
+    needs: bron
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Inno Setup aanwezig?
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Programma, zip en installer bouwen
+        shell: pwsh
+        run: tools\build_windows.ps1 -Python python
+      - name: Versie moet kloppen
+        shell: pwsh
+        run: |
+          $v = "${{ needs.bron.outputs.version }}"
+          if (-not (Test-Path "dist\PixelPickle-$v-windows-x64-setup.exe")) { throw "installer for $v missing" }
+          if (-not (Test-Path "dist\PixelPickle-$v-windows-x64.zip")) { throw "zip for $v missing" }
+      - name: Installeren als gewone gebruiker, starten en weer verwijderen
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist\PixelPickle-*-windows-x64-setup.exe | Select-Object -First 1
+          $p = Start-Process $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /LOG=install.log" -Wait -PassThru
+          if ($p.ExitCode) { Get-Content install.log; throw "setup exit code $($p.ExitCode)" }
+          $exe = "$env:LOCALAPPDATA\Programs\PixelPickle\PixelPickle.exe"
+          if (-not (Test-Path $exe)) { Get-Content install.log; throw "$exe not installed" }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\PixelPickle.lnk")) { throw "Start menu shortcut missing" }
+          foreach ($platform in @("offscreen", "windows")) {
+            $env:QT_QPA_PLATFORM = $platform
+            $r = Start-Process $exe -ArgumentList "--selftest" -Wait -PassThru
+            Write-Host "selftest ($platform): exit code $($r.ExitCode)"
+            if ($r.ExitCode) {
+              $log = "$env:LOCALAPPDATA\PixelPickle\cache\crash.log"
+              if (Test-Path $log) { Get-Content $log }
+              throw "selftest failed on $platform"
+            }
+          }
+          Remove-Item Env:QT_QPA_PLATFORM
+          $un = "$env:LOCALAPPDATA\Programs\PixelPickle\unins000.exe"
+          $u = Start-Process $un -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru
+          if ($u.ExitCode) { throw "uninstall exit code $($u.ExitCode)" }
+          Start-Sleep -Seconds 3   # the uninstaller removes itself after it exits
+          if (Test-Path $exe) { throw "PixelPickle.exe still present after uninstall" }
+          if (Test-Path "HKCU:\Software\Classes\Applications\PixelPickle.exe") { throw "Open with entry left behind" }
+      - name: Zip zonder installatie ook testen
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem dist\PixelPickle-*-windows-x64.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName -DestinationPath ziptest
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $r = Start-Process ziptest\PixelPickle\PixelPickle.exe -ArgumentList "--selftest" -Wait -PassThru
+          if ($r.ExitCode) { throw "selftest from zip failed: $($r.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/PixelPickle-*-windows-x64-setup.exe
+            dist/PixelPickle-*-windows-x64.zip
+
   publiceren:
     if: github.event_name == 'release'
-    needs: [tests, arch, debian, ubuntu-test, ubuntu-2404, fedora]
+    needs: [tests, arch, debian, ubuntu-test, ubuntu-2404, fedora, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

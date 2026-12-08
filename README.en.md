@@ -145,6 +145,23 @@ with `python3-pip` and `ca-certificates`. The release workflow builds and tests 
 on Ubuntu 24.04, including startup with an X11 display. The bundled Qt version is pinned in
 `packaging/ubuntu24.04/requirements.txt`; rebuild when updating Qt.
 
+### Windows 10 and 11
+
+Download `PixelPickle-<version>-windows-x64-setup.exe` and run it. No administrator rights are needed:
+by default PixelPickle is installed for your account only, in `%LOCALAPPDATA%\Programs\PixelPickle`; the first
+page also offers installing for all users. PixelPickle then appears in the Start menu and under **Open with**
+for images. Uninstall it through **Settings > Apps**.
+
+Prefer not to install? Extract `PixelPickle-<version>-windows-x64.zip` and run `PixelPickle.exe`.
+
+The program is not digitally signed (yet), so Windows SmartScreen may warn on first launch; choose
+**More info > Run anyway**. Settings are stored in the registry under `HKEY_CURRENT_USER\Software\PixelPickle`;
+your own brushes, shapes and recovery copies in `%LOCALAPPDATA%\PixelPickle`.
+
+For package builders: `tools\build_windows.ps1` builds the program, the zip and the installer on Windows with
+Python 3.13 and Inno Setup 6. The release workflow installs the installer as a regular user, starts PixelPickle
+(`--selftest`) and uninstalls it again. The bundled versions are pinned in `packaging/windows/requirements.txt`.
+
 ## Language
 
 PixelPickle is available in English, Dutch, German, French, Spanish, Italian, Russian, Chinese and

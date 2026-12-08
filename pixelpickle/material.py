@@ -207,18 +207,29 @@ def gradient_stops(name):
 # Compatible with the gradient and pattern files of Paint Shop Pro: they are only read at runtime
 # from the user's own installation and never bundled with PixelPickle.
 def psp_dirs():
-    """Folders of a user's own installation (Wine/Bottles) and the corresponding folder in the user's Documents."""
+    """Folders of a user's own installation (Wine/Bottles on Linux, native on Windows) and the corresponding
+    folder in the user's Documents."""
     import glob
-    home = os.path.expanduser("~")
-    prefixes = (glob.glob(f"{home}/.var/app/com.usebottles.bottles/data/bottles/bottles/*/drive_c")
-                + glob.glob(f"{home}/.local/share/bottles/bottles/*/drive_c") + [f"{home}/.wine/drive_c"])
+    from . import paths
+    prefixes = paths.psp_prefixes()
     out = []
     for pre in prefixes:
         out += glob.glob(os.path.join(glob.escape(pre), "Program Files*", "Corel", "*Paint Shop Pro*"))
         out += glob.glob(os.path.join(glob.escape(pre), "Program Files*", "Jasc Software Inc", "Paint Shop Pro*"))
         out += glob.glob(os.path.join(glob.escape(pre), "users", "*", "Documents", "*PSP*"))
         out += glob.glob(os.path.join(glob.escape(pre), "users", "*", "My Documents", "*PSP*"))
-    return [d for d in out if os.path.isdir(d)]
+    if paths.WINDOWS:  # Documents may be elsewhere (another drive, OneDrive)
+        from PySide6.QtCore import QStandardPaths
+        docs = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
+        if docs:
+            out += glob.glob(os.path.join(glob.escape(docs), "*PSP*"))
+    seen, unique = set(), []
+    for d in out:  # on Windows the same folder can be found via the system drive and via Documents
+        key = os.path.normcase(os.path.abspath(d))
+        if key not in seen:
+            seen.add(key)
+            unique.append(d)
+    return [d for d in unique if os.path.isdir(d)]
 
 
 def read_grd(path):

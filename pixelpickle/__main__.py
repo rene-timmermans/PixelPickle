@@ -61,11 +61,12 @@ def _qt_translations(app, lang):
 
 def _crash_log():
     """On a hard crash (Qt) write out the Python stack so the cause can be found:
-    ~/.cache/PixelPickle/crash.log"""
+    ~/.cache/PixelPickle/crash.log (Windows: %LOCALAPPDATA%\\PixelPickle\\cache\\crash.log)"""
     import faulthandler
     import os
     import time
-    folder = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "PixelPickle")
+    from .paths import cache_dir
+    folder = cache_dir()
     try:
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, "crash.log")
@@ -79,8 +80,19 @@ def _crash_log():
         return None
 
 
+def _windows_app_id():
+    """Windows: group the taskbar button under PixelPickle's own icon instead of the Python one."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("PixelPickle.PixelPickle")
+        except (AttributeError, OSError):
+            pass
+
+
 def main():
     _log = _crash_log()  # noqa: F841 (file must stay open)
+    _windows_app_id()
     app = QApplication(sys.argv)
     app.setApplicationName("PixelPickle")
     # only if the menu item is installed; otherwise the desktop portal complains on exit
@@ -110,8 +122,9 @@ def main():
     # Python cleaning up Qt objects at exit can crash (known PySide issue);
     # everything is already saved, so stop immediately.
     w.settings.sync()
-    sys.stdout.flush()
-    sys.stderr.flush()
+    for stream in (sys.stdout, sys.stderr):  # None in the packaged Windows program (no console)
+        if stream is not None:
+            stream.flush()
     import os
     os._exit(code)
 

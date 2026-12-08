@@ -13,6 +13,17 @@ _BOTTLE = os.path.expanduser("~/.var/app/com.usebottles.bottles/data/bottles/bot
 PSP_DIRS = [os.path.join(_BOTTLE, "Program Files", "Corel", "Corel Paint Shop Pro Photo XI", "Voorinstellingen")] + \
     glob.glob(os.path.join(glob.escape(_BOTTLE), "users", "*", "Documents", "*PSP*", "Voorinstellingen"))
 
+
+def _default_dirs():
+    """On Windows the user's own installation is native: look in every installation and Documents folder found
+    (the presets folder is called Presets, or Voorinstellingen in a Dutch installation)."""
+    import sys
+    if sys.platform != "win32":
+        return PSP_DIRS
+    from .material import psp_dirs
+    return [os.path.join(d, n) for d in psp_dirs() for n in ("Presets", "Voorinstellingen")
+            if os.path.isdir(os.path.join(d, n))]
+
 # command name in a preset -> PixelPickle ID (menu command or tool)
 KIND_TO_CID = {
     "AddNoise": 0x8089, "AgedNewspaper": 0x80c4, "Airbrush": 0xd092, "AutoSmallScratchRemoval": 0x806f,
@@ -120,7 +131,7 @@ def parse(path):
 def scan(dirs=None):
     """{cid: [(name, flat dict), ...]} for all of the user's own presets that belong to PixelPickle."""
     out = {}
-    for d in dirs or PSP_DIRS:
+    for d in dirs or _default_dirs():
         for path in sorted(glob.glob(os.path.join(glob.escape(d), "Preset_*.PspScript"))):
             r = parse(path)
             if r and r[0] in KIND_TO_CID:

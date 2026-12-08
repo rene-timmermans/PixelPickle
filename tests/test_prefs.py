@@ -47,7 +47,8 @@ import shutil  # noqa: E402
 fake_src = tempfile.mkdtemp()
 import glob  # noqa: E402
 # a real font to "install" (every distribution puts DejaVu somewhere else)
-font = next(iter(sorted(glob.glob("/usr/share/fonts/**/DejaVuSans.ttf", recursive=True))), None)
+font = next(iter(sorted(glob.glob("/usr/share/fonts/**/DejaVuSans.ttf", recursive=True))
+                   + sorted(glob.glob(os.path.join(os.environ.get("WINDIR", "C:\\Windows"), "Fonts", "arial.ttf")))), None)
 calls = []
 
 

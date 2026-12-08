@@ -12,6 +12,8 @@ for t in "$ROOT"/tests/test_*.py "$ROOT"/tests/smoke.py; do
     name=$(basename "$t")
     n=$((n + 1))
     start=$(date +%s)
+    # Windows keeps the settings in the registry instead of XDG_CONFIG_HOME: start every test with none
+    [ "${OS:-}" = "Windows_NT" ] && MSYS2_ARG_CONV_EXCL='*' reg delete 'HKCU\Software\PixelPickle' /f > /dev/null 2>&1
     if timeout 900 "$PY" -I "$t" > "$LOG/$name.log" 2>&1; then
         echo "ok    $name ($(( $(date +%s) - start ))s)"
     else

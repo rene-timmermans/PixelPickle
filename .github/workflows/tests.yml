@@ -1,5 +1,5 @@
 # Checks the code with flake8 (pyflakes errors only: undefined names, unused imports and the like)
-# and runs the full test suite from tests/ (without a screen) on Arch and Fedora:
+# and runs the full test suite from tests/ (without a screen) on Arch, Fedora and Windows:
 # on every push to main, on pull requests, by hand, and from the release workflow
 # (the packages are only attached to a release once all tests have passed).
 name: Tests
@@ -45,3 +45,20 @@ jobs:
         run: ${{ matrix.setup }}
       - name: Alle tests
         run: sh tools/run_tests.sh python3
+
+  windows:
+    name: Tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Benodigdheden installeren (dezelfde versies als in het Windows-programma)
+        shell: bash
+        run: python -m pip install $(grep -E '^[A-Za-z]' packaging/windows/requirements.txt | grep -v '^pyinstaller')
+      - name: Alle tests
+        shell: bash
+        run: sh tools/run_tests.sh python

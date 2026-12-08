@@ -145,6 +145,24 @@ met `python3-pip` en `ca-certificates`. De releaseworkflow bouwt en test beide a
 op Ubuntu 24.04, inclusief starten met een X11-scherm. De gebundelde Qt-versie staat in
 `packaging/ubuntu24.04/requirements.txt` en moet bij Qt-updates opnieuw worden gebouwd.
 
+### Windows 10 en 11
+
+Download `PixelPickle-<versie>-windows-x64-setup.exe` en start het. Je hebt geen beheerdersrechten nodig:
+PixelPickle komt standaard alleen voor jouw account in `%LOCALAPPDATA%\Programs\PixelPickle`; op de eerste
+pagina kun je ook kiezen voor alle gebruikers. Daarna staat PixelPickle in het startmenu en bij
+**Openen met** voor afbeeldingen. Verwijderen gaat via **Instellingen > Apps**.
+
+Liever zonder installatie? Pak `PixelPickle-<versie>-windows-x64.zip` uit en start `PixelPickle.exe`.
+
+Het programma is (nog) niet digitaal ondertekend. Windows SmartScreen kan daarom bij de eerste start
+waarschuwen; kies dan **Meer informatie > Toch uitvoeren**. Instellingen staan in het register onder
+`HKEY_CURRENT_USER\Software\PixelPickle`, eigen penselen, vormen en herstelkopieën in
+`%LOCALAPPDATA%\PixelPickle`.
+
+Voor pakketbouwers: `tools\build_windows.ps1` bouwt op Windows met Python 3.13 en Inno Setup 6 het programma,
+de zip en de installer. De releaseworkflow installeert de installer als gewone gebruiker, start PixelPickle
+(`--selftest`) en verwijdert het weer. De meegeleverde versies staan in `packaging/windows/requirements.txt`.
+
 ## Taal
 
 PixelPickle is er in het Engels, Nederlands, Duits, Frans, Spaans, Italiaans, Russisch, Chinees en

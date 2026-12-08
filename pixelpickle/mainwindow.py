@@ -16,6 +16,7 @@ from . import imageops as ops
 from .canvas import Canvas
 from .document import BG_NAMES, Document, Layer, new_image, paint_layer, raster_name
 from .i18n import tr
+from .paths import frozen, pictures_dir
 from .materials import MaterialsPalette
 from .palettes import HistoryPalette, LayersPalette
 from .psplayout import STANDARD_TOOLBAR, TOOLBAR, load_layout
@@ -112,6 +113,9 @@ def restart_pixelpickle():
     import shutil
     import sys
     from PySide6.QtCore import QProcess, QProcessEnvironment
+    if frozen():  # the packaged Windows program
+        QProcess.startDetached(sys.executable, [])
+        return
     launcher = shutil.which("pixelpickle")
     pkg_parent = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if launcher and pkg_parent == "/usr/share/pixelpickle":
@@ -1022,7 +1026,7 @@ class MainWindow(QMainWindow):
             self.add_document(Document(w, h, c))
 
     def file_open(self):
-        start = self.settings.value("lastdir", os.path.expanduser("~/Afbeeldingen"))
+        start = self.settings.value("lastdir", pictures_dir())
         paths, _ = QFileDialog.getOpenFileNames(self, "Openen", start, fileio.OPEN_FILTER)
         for p in paths:
             self.open_path(p)
@@ -1484,7 +1488,7 @@ class MainWindow(QMainWindow):
         writable = {".pspimage", ".psp", ".ora", ".png", ".jpg", ".jpeg", ".jpe", ".tif", ".tiff", ".bmp", ".webp", ".gif", ".tga"}
         if ask or not path or ext not in writable:
             base = os.path.splitext(path)[0] if path else os.path.join(
-                self.settings.value("lastdir", os.path.expanduser("~/Afbeeldingen")), doc.untitled)
+                self.settings.value("lastdir", pictures_dir()), doc.untitled)
             default_ext = self.settings.value("layered_ext", ".ora") if len(doc.layers) > 1 else ".png"
             path, flt = QFileDialog.getSaveFileName(self, "Opslaan als", base + default_ext, fileio.SAVE_FILTER,
                                                     "OpenRaster met lagen (*.ora)" if default_ext == ".ora" else "PNG (*.png)")
@@ -1529,7 +1533,7 @@ class MainWindow(QMainWindow):
 
     def _export_path(self, doc, ext, title):
         base = os.path.splitext(doc.path)[0] if doc.path else os.path.join(
-            self.settings.value("lastdir", os.path.expanduser("~/Afbeeldingen")), doc.untitled)
+            self.settings.value("lastdir", pictures_dir()), doc.untitled)
         path, _ = QFileDialog.getSaveFileName(self, title, base + ext, f"{ext[1:].upper()} (*{ext})")
         if path and not path.lower().endswith(ext):
             path += ext

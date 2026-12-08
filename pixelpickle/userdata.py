@@ -7,6 +7,7 @@
 import json
 import os
 import re
+import sys
 
 import numpy as np
 from PySide6.QtCore import QSettings, QStandardPaths, Qt
@@ -16,6 +17,9 @@ KINDS = {"brushes": "Penselen", "shapes": "Vormen", "frames": "Fotolijsten", "pa
 
 
 def default_folder(kind):
+    if sys.platform == "win32":  # %LOCALAPPDATA%/PixelPickle/<kind>
+        from .paths import data_home
+        return os.path.join(data_home(), "PixelPickle", KINDS[kind])
     base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation) or \
         os.path.expanduser("~/.local/share")
     return os.path.join(base, "PixelPickle", KINDS[kind])

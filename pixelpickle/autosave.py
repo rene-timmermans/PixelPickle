@@ -11,20 +11,11 @@ import uuid
 
 from PySide6.QtCore import QObject, QTimer
 
+from .paths import data_home, pid_alive as _alive
+
 
 def base_dir():
-    data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
-    return os.path.join(data, "PixelPickle", "autosave")
-
-
-def _alive(pid):
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
+    return os.path.join(data_home(), "PixelPickle", "autosave")
 
 
 def leftovers():

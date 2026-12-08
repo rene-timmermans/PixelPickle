@@ -1,0 +1,6 @@
+# Everything the Windows program bundles (built with Python 3.13, x64). Pinned so a release is reproducible.
+PySide6-Essentials==6.12.1
+shiboken6==6.12.1
+numpy==2.5.5
+pillow==13.0.0
+pyinstaller==6.22.3

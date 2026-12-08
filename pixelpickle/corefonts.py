@@ -20,8 +20,8 @@ FAMILIES = ["Arial", "Times New Roman", "Courier New", "Verdana", "Georgia", "Tr
 
 
 def target_dir():
-    base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
-    return os.path.join(base, "fonts", "msttcorefonts")
+    from .paths import data_home
+    return os.path.join(data_home(), "fonts", "msttcorefonts")
 
 
 def installed():
