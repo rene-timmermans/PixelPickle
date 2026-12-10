@@ -175,6 +175,12 @@ Arabisch (van rechts naar links). Bij de eerste start is de taal Engels. Kies ee
 
 ## Wat er nieuw is
 
+**1.9.0** Afdrukken in een venster waarin je ziet wat je krijgt: versleep en vergroot de afbeelding op het papier,
+typ positie en afmeting in mm of maak hem papiervullend. Ontgrendel de verhouding om breedte en hoogte los in te
+stellen. Kies papier van A3 tot Legal, staand of liggend, randloos afdrukken op printers die het kunnen, of opslaan
+als PDF. Afdrukken en het oude Afdrukweergave zijn daarin samengegaan. Met documenten in tabbladen verschijnt na het
+sluiten van een afbeelding de volgende niet meer als los venster.
+
 **1.8.2** Het menu-item en de pakketomschrijvingen zijn in het Engels, met een Nederlandse vertaling in het menu. De
 bestanden voor Windows hebben nu kleine letters in hun naam, net als de andere pakketten.
 

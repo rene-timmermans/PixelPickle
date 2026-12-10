@@ -173,6 +173,12 @@ Arabic (right to left). The language on first launch is English. Choose another 
 
 ## What's new
 
+**1.9.0** Printing in a window where what you see is what you get: drag and resize the image on the paper, type
+the position and size in mm or fill the paper. Unlock the aspect ratio to set width and height independently.
+Choose paper from A3 to Legal, portrait or landscape, borderless printing on printers that support it, or save as
+PDF. Print and the old Print Preview are now one. With documents in tabs, closing an image no longer shows the
+next one as a loose window.
+
 **1.8.2** The menu entry and the package descriptions are in English, with a Dutch translation in the menu. The
 Windows files now have lowercase names, like the other packages.
 
