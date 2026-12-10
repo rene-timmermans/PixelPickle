@@ -90,7 +90,10 @@ without having to search.
 - Open and save PNG, JPEG, TIFF, BMP, WebP, GIF (including transparency through GIF optimisation),
   OpenRaster (.ora, the open standard preserving layers and vectors) and .pspimage
   (opening existing files, with saving as an additional option).
-- PNG optimisation, image maps (HTML), printing with preview and screen capture.
+- PNG optimisation, image maps (HTML) and screen capture.
+- What-you-see-is-what-you-get print preview: drag and resize the image on the paper (A3 to Legal,
+  portrait or landscape), type position and size in mm or fill the paper; unlock the aspect ratio to set
+  width and height independently. Borderless printing on printers that support it, or save as PDF.
 - Batch processing (conversion and resizing) and batch renaming.
 - Undo and redo, with every step in the History palette (click a step to go straight to it);
   revert to the previous version.

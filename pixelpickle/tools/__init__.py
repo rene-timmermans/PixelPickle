@@ -2,7 +2,7 @@
 
 Each module holds one group of tools; this package registers them and re-exports the names
 the rest of the application uses."""
-from .base import DEFAULT_OPTS, PlaceholderTool, SliderSpinBox, recorded_keys
+from .base import DEFAULT_OPTS, PlaceholderTool, SliderDoubleSpinBox, SliderSpinBox, recorded_keys
 from .view import DropperTool, PanTool, ZoomTool
 from .move import LayerMover, MoveTool, PickTool
 from .selection import LassoTool, SelectionBase, SelectTool, WandTool
@@ -28,7 +28,7 @@ __all__ = [
     "MeshWarpTool", "MoveTool", "ObjectRemoverTool", "OilBrushTool", "PLACEHOLDER_GLYPHS", "PaintBrushTool",
     "PaletteKnifeTool", "PanTool", "PastelTool", "PenTool", "PerspectiveTool", "PickTool", "PlaceholderTool",
     "PresetShapeTool", "PushTool", "RectangleTool", "RedEyeTool", "SaturationTool", "ScratchRemoverTool",
-    "SelectTool", "SelectionBase", "SharpenTool", "SliderSpinBox", "SmudgeTool", "SoftenTool",
+    "SelectTool", "SelectionBase", "SharpenTool", "SliderDoubleSpinBox", "SliderSpinBox", "SmudgeTool", "SoftenTool",
     "StraightenTool", "SymmetricShapeTool", "TextTool", "WandTool", "WarpBrushTool", "ZoomTool",
     "create_tools", "recorded_keys",
 ]

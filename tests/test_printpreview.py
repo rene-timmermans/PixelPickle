@@ -1,0 +1,228 @@
+"""Print view: placing the image on paper (dragging, handles, input fields, aspect ratio lock, paper-filling),
+borderless printing and printing exactly as shown:
+QT_QPA_PLATFORM=offscreen .venv/bin/python tests/test_printpreview.py"""
+import os
+import sys
+import tempfile
+os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
+os.environ["XDG_DATA_HOME"] = tempfile.mkdtemp()
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from PySide6.QtCore import QEvent, QPointF, QRectF, QSizeF, Qt  # noqa: E402
+from PySide6.QtGui import QColor, QImage, QMouseEvent, QPageSize, QPainter  # noqa: E402
+from PySide6.QtWidgets import QApplication, QFileDialog  # noqa: E402
+
+app = QApplication(sys.argv)
+from pixelpickle import printpreview as pp  # noqa: E402
+from pixelpickle.document import Document  # noqa: E402
+from pixelpickle.mainwindow import MainWindow  # noqa: E402
+
+tmp = tempfile.mkdtemp()
+
+
+def near(a, b, tol=0.05):
+    return abs(a - b) <= tol
+
+
+def same(r, x, y, w, h, tol=0.05):
+    return near(r.x(), x, tol) and near(r.y(), y, tol) and near(r.width(), w, tol) and near(r.height(), h, tol)
+
+
+# ---------------------------------------------------------------- geometry
+area = QRectF(5, 5, 200, 287)
+r = pp.fit_rect(area, 2.0, True)
+assert same(r, 5, 148.5 - 50, 200, 100), r
+assert same(pp.fit_rect(area, 2.0, False), 5, 5, 200, 287)
+assert same(pp.clamp_rect(QRectF(-10, 280, 50, 50), area), 5, 242, 50, 50)
+assert same(pp.clamp_rect(QRectF(0, 0, 300, 20), area), 5, 5, 200, 20), "too wide: shrinks to the area"
+print("1 Paper-filling and staying within the printable area")
+
+r0 = QRectF(50, 50, 100, 50)  # aspect 2
+# bottom right corner, locked: the top left stays, the ratio stays
+r = pp.drag_handle(r0, 2, QPointF(170, 70), True, 2.0, area)
+assert same(r, 50, 50, 120, 60), r
+# unlocked: width and height free
+r = pp.drag_handle(r0, 2, QPointF(170, 70), False, 2.0, area)
+assert same(r, 50, 50, 120, 20), r
+# top left corner, unlocked: the bottom right stays
+r = pp.drag_handle(r0, 0, QPointF(40, 30), False, 2.0, area)
+assert same(r, 40, 30, 110, 70), r
+# right side unlocked: only the width; locked: the height follows around the middle
+r = pp.drag_handle(r0, 5, QPointF(180, 0), False, 2.0, area)
+assert same(r, 50, 50, 130, 50), r
+r = pp.drag_handle(r0, 5, QPointF(180, 0), True, 2.0, area)
+assert same(r, 50, 42.5, 130, 65), r
+# bottom side unlocked: only the height
+r = pp.drag_handle(r0, 6, QPointF(0, 120), False, 2.0, area)
+assert same(r, 50, 50, 100, 70), r
+# never beyond the printable area, never smaller than the minimum, never flipped
+r = pp.drag_handle(r0, 2, QPointF(900, 900), True, 2.0, area)
+assert r.right() <= area.right() + 1e-6 and near(r.width() / r.height(), 2.0), r
+r = pp.drag_handle(r0, 2, QPointF(900, 900), False, 2.0, area)
+assert same(r, 50, 50, 155, 242), r
+r = pp.drag_handle(r0, 2, QPointF(0, 0), False, 2.0, area)
+assert r.width() >= pp.MIN_MM and r.height() >= pp.MIN_MM and same(r, 50, 50, 1, 1), r
+print("2 Handles: corners and sides, with and without a fixed aspect ratio")
+
+r = pp.snap_move(QRectF(7, 120, 50, 50), area, 3)
+assert same(r, 5, 120, 50, 50), r
+r = pp.snap_move(QRectF(79, 40, 50, 50), area, 3)
+assert near(r.center().x(), area.center().x()), r
+print("3 Snapping to the edges and the middle when moving")
+
+
+# ---------------------------------------------------------------- borderless page sizes
+class FakeInfo:
+    def __init__(self, sizes):
+        self.sizes = sizes
+
+    def supportedPageSizes(self):
+        return self.sizes
+
+
+a4 = QPageSize(QPageSize.PageSizeId.A4).size(QPageSize.Unit.Millimeter)
+bl = QPageSize(QSizeF(210, 297), QPageSize.Unit.Millimeter, "A4 (Borderless)")
+assert pp.borderless_size(FakeInfo([QPageSize(QPageSize.PageSizeId.A4), bl]), a4) is bl
+assert pp.borderless_size(FakeInfo([QPageSize(QPageSize.PageSizeId.A4)]), a4) is None
+bl5 = QPageSize(QSizeF(148, 210), QPageSize.Unit.Millimeter, "A5 Borderless")
+assert pp.borderless_size(FakeInfo([bl5]), a4) is None, "another size does not count"
+assert pp.borderless_size(None, a4) is None
+print("4 Borderless paper sizes of the printer are recognized")
+
+# ---------------------------------------------------------------- the window
+w = MainWindow(); w.show()
+d = Document(400, 200, QColor(255, 255, 255))  # aspect 2
+q = QPainter(d.layers[0].image); q.fillRect(0, 0, 400, 200, QColor(200, 0, 0)); q.end()
+d.px_per_pt = 100 / 72  # 100 dpi: actual size 101.6 x 50.8 mm
+w.add_document(d); app.processEvents()
+tb = w.std_toolbar.actions()
+assert w.actions_by_id[0x812e] in tb, "print view in the standard toolbar"
+assert tb.index(w.actions_by_id[0x812e]) == tb.index(w.actions_by_id[0x82ec]) + 1, "right after the print button"
+assert not w.actions_by_id[0x812e].icon().isNull()
+
+dlg = pp.PrintPreviewDialog(w, d)
+dlg.printer_box.setCurrentIndex(dlg.printer_box.findData(pp.PDF))
+dlg.paper_box.setCurrentIndex(dlg.paper_box.findText("A4"))
+dlg.orient_box.setCurrentIndex(0)
+dlg.show(); app.processEvents()
+assert [dlg.paper_box.itemText(i) for i in range(dlg.paper_box.count())] == ["A3", "A4", "A5", "A6", "Letter", "Legal"]
+assert dlg.setup.always_borderless and not dlg.borderless_box.isEnabled(), "PDF: always to the edge"
+sheet = dlg.setup.sheet()
+assert near(sheet.width(), 210, 0.5) and near(sheet.height(), 297, 0.5)
+
+dlg.fill_paper()
+assert near(dlg.place.width(), sheet.width()) and near(dlg.place.height(), sheet.width() / 2), dlg.place
+assert near(dlg.place.center().y(), sheet.height() / 2)
+dlg.actual_size()
+assert near(dlg.place.width(), 101.6) and near(dlg.place.height(), 50.8) and near(dlg.scale_f.value(), 100)
+assert dlg.ppi.text() == "100 ppi", dlg.ppi.text()
+print("5 Paper-filling and actual size in the window")
+
+# input fields: locked, width changes the height as well
+dlg.width_f.setValue(150)
+assert near(dlg.place.height(), 75) and near(dlg.height_f.value(), 75)
+dlg.left.setValue(20); dlg.top.setValue(30)
+assert same(dlg.place, 20, 30, 150, 75)
+dlg.scale_f.setValue(50)
+assert near(dlg.place.width(), 50.8) and near(dlg.place.height(), 25.4)
+# the fields cannot go past the paper: maximum width while locked = paper-filling
+assert near(dlg.width_f.maximum(), sheet.width())
+assert not dlg.lock.isChecked() and dlg.keep()
+print("6 Input fields with a fixed aspect ratio")
+
+# unlocked: width and height free, and with the fields the image can be made paper-filling
+dlg.lock.setChecked(True)
+assert not dlg.scale_f.isEnabled()
+dlg.height_f.setValue(100)
+assert near(dlg.place.height(), 100) and near(dlg.place.width(), 50.8), dlg.place
+dlg.width_f.setValue(dlg.width_f.maximum()); dlg.height_f.setValue(dlg.height_f.maximum())
+dlg.left.setValue(dlg.left.minimum()); dlg.top.setValue(dlg.top.minimum())
+assert same(dlg.place, 0, 0, sheet.width(), sheet.height(), 0.06), dlg.place
+assert "×" in dlg.ppi.text()
+dlg.fill_paper()
+assert same(dlg.place, 0, 0, sheet.width(), sheet.height(), 0.06)
+# lock again: back to the ratio of the image
+dlg.lock.setChecked(False)
+assert near(dlg.place.width() / dlg.place.height(), 2.0, 0.01)
+print("7 Unlocked aspect ratio: width and height free, paper-filling by hand or with the button")
+
+
+# dragging on the sheet
+def mouse(t, pos, mods=Qt.KeyboardModifier.NoModifier):
+    btn = Qt.MouseButton.LeftButton
+    buttons = btn if t != QEvent.Type.MouseButtonRelease else Qt.MouseButton.NoButton
+    return QMouseEvent(t, QPointF(pos), QPointF(pos), btn, buttons, mods)
+
+
+def drag(view, a, b, mods=Qt.KeyboardModifier.NoModifier):
+    view.mousePressEvent(mouse(QEvent.Type.MouseButtonPress, a, mods))
+    view.mouseMoveEvent(mouse(QEvent.Type.MouseMove, b, mods))
+    view.mouseReleaseEvent(mouse(QEvent.Type.MouseButtonRelease, b, mods))
+
+
+v = dlg.view
+dlg.set_place(QRectF(40, 60, 100, 50))
+k = v._scale()
+drag(v, v.to_widget(QPointF(90, 85)), v.to_widget(QPointF(90, 85)) + QPointF(20 * k, 10 * k),
+     Qt.KeyboardModifier.ShiftModifier)
+assert same(dlg.place, 60, 70, 100, 50, 0.2), dlg.place
+assert near(dlg.left.value(), dlg.place.left()), "the fields follow"
+br = v.to_widget(dlg.place.bottomRight())
+drag(v, br, br + QPointF(40 * k, 0))  # locked: the height follows
+assert near(dlg.place.width(), 140, 0.3) and near(dlg.place.height(), 70, 0.3), dlg.place
+dlg.lock.setChecked(True)
+rm = v.to_widget(QPointF(dlg.place.right(), dlg.place.center().y()))
+h0 = dlg.place.height()
+drag(v, rm, rm - QPointF(60 * k, 0))  # unlocked, right side: only the width
+assert near(dlg.place.width(), 80, 0.3) and near(dlg.place.height(), h0), dlg.place
+drag(v, v.to_widget(QPointF(100, 100)), v.to_widget(QPointF(900, 900)))
+assert sheet.contains(dlg.place), "dragging never takes the image off the paper"
+print("8 Dragging and handles on the sheet")
+
+# other paper and orientation: paper-filling stays paper-filling, otherwise the size stays
+dlg.lock.setChecked(False)
+dlg.fill_paper()
+dlg.orient_box.setCurrentIndex(1)
+s2 = dlg.setup.sheet()
+assert s2.width() > s2.height() and near(dlg.place.width(), s2.width(), 0.1), dlg.place
+dlg.width_f.setValue(80)
+dlg.paper_box.setCurrentIndex(dlg.paper_box.findText("A6"))
+assert near(dlg.place.width(), 80, 0.1) and dlg.setup.sheet().contains(dlg.place)
+dlg.paper_box.setCurrentIndex(dlg.paper_box.findText("A4"))
+dlg.orient_box.setCurrentIndex(0)
+print("9 Other paper or orientation")
+
+# ---------------------------------------------------------------- what you see is what you get
+dlg.set_place(QRectF(50, 100, 60, 30))
+px = 4.0  # 4 pixels per mm, render as on a printer
+page = QImage(round(210 * px), round(297 * px), QImage.Format.Format_RGB32); page.fill(QColor(255, 255, 255))
+q = QPainter(page); pp.render_page(q, px, dlg.image, dlg.place, dlg.setup.printable()); q.end()
+assert page.pixelColor(round(52 * px), round(102 * px)) == QColor(200, 0, 0)
+assert page.pixelColor(round(108 * px), round(128 * px)) == QColor(200, 0, 0)
+assert page.pixelColor(round(48 * px), round(102 * px)) == QColor(255, 255, 255)
+assert page.pixelColor(round(112 * px), round(128 * px)) == QColor(255, 255, 255)
+assert page.pixelColor(round(80 * px), round(132 * px)) == QColor(255, 255, 255)
+# the printable area cuts off, as on screen
+q = QPainter(page); page.fill(QColor(255, 255, 255))
+pp.render_page(q, px, dlg.image, QRectF(0, 0, 210, 297), QRectF(10, 10, 190, 277)); q.end()
+assert page.pixelColor(round(5 * px), round(5 * px)) == QColor(255, 255, 255)
+assert page.pixelColor(round(15 * px), round(15 * px)) == QColor(200, 0, 0)
+print("10 Print and preview are drawn from the same rectangle in mm")
+
+out = os.path.join(tmp, "afdruk.pdf")
+QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (out[:-4], ""))
+dlg.print_now()
+assert os.path.getsize(out) > 500 and not dlg.isVisible()
+assert d.print_place[1] == QRectF(50, 100, 60, 30)
+dlg2 = pp.PrintPreviewDialog(w, d)
+assert dlg2.printer_box.currentData() == pp.PDF and dlg2.place == QRectF(50, 100, 60, 30), "remembered"
+dlg2.close()
+print("11 Printing to PDF; the placement and paper are remembered")
+
+# the menu item opens the window
+from PySide6.QtWidgets import QDialog  # noqa: E402
+opened = []
+QDialog.exec = lambda self: opened.append(type(self).__name__) or 0
+w.actions_by_id[0x812e].trigger()
+assert opened == ["PrintPreviewDialog"], opened
+print("12 File > Print view opens the window")
+print("OK")

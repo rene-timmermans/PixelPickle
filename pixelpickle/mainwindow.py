@@ -553,6 +553,7 @@ class MainWindow(QMainWindow):
         self.std_toolbar = tb
         icons = {0xe100: glyph_icon("new"), 0xe101: glyph_icon("open"),
                  0xe103: glyph_icon("💾"), 0xe104: glyph_icon("save_as"), 0x82ec: glyph_icon("🖨"),
+                 0x812e: glyph_icon("print_preview"),
                  0xe12b: glyph_icon("↶"), 0xe12c: glyph_icon("↷"), 0x80d1: glyph_icon("⤢"),
                  0x8242: glyph_icon("↻"), 0x8243: glyph_icon("↺"), 0x801d: glyph_icon("fullscreen"),
                  0x8136: glyph_icon("zoom_out"), 0x8132: glyph_icon("zoom_in")}
@@ -1252,16 +1253,11 @@ class MainWindow(QMainWindow):
             self._paint_page(printer)
 
     def print_preview(self):
-        """Print view: preview of the page, fitted or at actual size, with printing from the preview."""
-        from PySide6.QtPrintSupport import QPrinter, QPrintPreviewDialog
-        v = dialogs.ask_form(self, tr("Afdrukweergave"), [
-            ("fit", tr("Afmeting:"), "choice", [tr("Passend op de pagina"), tr("Ware grootte (volgens de resolutie)")], 0)])
-        if v is None:
+        """Print view: place the image on the paper (drag, resize, fill the paper) and print it as shown."""
+        from .printpreview import PrintPreviewDialog
+        if self.doc() is None:
             return
-        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
-        dlg = QPrintPreviewDialog(printer, self)
-        dlg.paintRequested.connect(lambda pr: self._paint_page(pr, v["fit"] == 0))
-        dlg.exec()
+        PrintPreviewDialog(self, self.doc()).exec()
 
     def capture_setup(self):
         """Set up screen capture: what is captured and after how many seconds."""

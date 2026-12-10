@@ -4,7 +4,7 @@ import math
 
 from PySide6.QtCore import QRect, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen
-from PySide6.QtWidgets import QCheckBox, QComboBox, QLabel, QPushButton, QSpinBox, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QLabel, QPushButton, QSpinBox, QWidget
 
 from ..psplayout import TOOL_NAMES
 
@@ -90,15 +90,14 @@ class _SpinSlider(QWidget):
         self._sliding = False
 
 
-class SliderSpinBox(QSpinBox):
-    """Input field with a thin slider bar along the bottom: the bar shows the value within the range,
-    and clicking or dragging on that strip sets the value immediately (handy for big changes). For large
-    ranges (such as size 1 to 999) the bar is quadratic so small values are easy to pick as well.
-    The bar sits inside the border of the field, so the height stays the same."""
+class _SliderMixin:
+    """Shared part of SliderSpinBox and SliderDoubleSpinBox: the thin slider bar along the bottom shows the
+    value within the range, and clicking or dragging on that strip sets the value immediately (handy for big
+    changes). For large ranges (such as size 1 to 999) the bar is quadratic so small values are easy to pick
+    as well. The bar sits inside the border of the field, so the height stays the same."""
     GRAB = 6  # height of the strip at the bottom
 
-    def __init__(self, *a):
-        super().__init__(*a)
+    def _init_slider(self):
         self.slider = _SpinSlider(self)
         self.valueChanged.connect(self.slider.update)
 
@@ -110,8 +109,8 @@ class SliderSpinBox(QSpinBox):
         t = (self.value() - self.minimum()) / span if span else 0
         return max(0.0, min(1.0, t)) ** (1 / self._curve())
 
-    def set_fraction(self, t):
-        self.setValue(round(self.minimum() + (self.maximum() - self.minimum()) * t ** self._curve()))
+    def _from_fraction(self, t):
+        return self.minimum() + (self.maximum() - self.minimum()) * t ** self._curve()
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -126,6 +125,28 @@ class SliderSpinBox(QSpinBox):
             left = 3
         self.slider.setGeometry(left, self.height() - self.GRAB - 2, max(4, right - left), self.GRAB)
         self.slider.raise_()
+
+
+class SliderSpinBox(_SliderMixin, QSpinBox):
+    """Whole-number input field with a slider bar along the bottom (see _SliderMixin)."""
+
+    def __init__(self, *a):
+        super().__init__(*a)
+        self._init_slider()
+
+    def set_fraction(self, t):
+        self.setValue(round(self._from_fraction(t)))
+
+
+class SliderDoubleSpinBox(_SliderMixin, QDoubleSpinBox):
+    """Decimal input field with a slider bar along the bottom (see _SliderMixin)."""
+
+    def __init__(self, *a):
+        super().__init__(*a)
+        self._init_slider()
+
+    def set_fraction(self, t):
+        self.setValue(self._from_fraction(t))
 
 
 def spin(main, key, label, lo, hi, suffix=""):
