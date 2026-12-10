@@ -299,7 +299,7 @@ class MainWindow(QMainWindow):
             0xe100: self.file_new, 0xe101: self.file_open, 0xe102: self.close_active,
             0xe103: self.file_save, 0xe104: self.file_save_as, 0xe10b: lambda: self.file_save_as(copy=True),
             0xe141: self.close, 0x8012: self.preferences, 0x812d: self.export_gif, 0x814b: self.export_jpeg,
-            0x8019: self.file_revert, 0x80d6: self.file_delete, 0x82ec: self.file_print, 0x812e: self.print_preview,
+            0x8019: self.file_revert, 0x80d6: self.file_delete, 0x82ec: self.print_preview, 0x812e: self.print_preview,
             0x80e0: self.capture_setup, 0x80e1: self.capture_start, 0x8203: self.import_brush,
             0x8201: self.export_brush, 0x815b: self.export_png, 0x8174: self.export_image_map,
             0x822c: self.export_frame, 0x815c: self.export_shape, 0x801b: self.batch_process,
@@ -1228,32 +1228,9 @@ class MainWindow(QMainWindow):
         d.set_modified(False)
         self.close_active()
 
-    def _paint_page(self, printer, fit=True):
-        """The image on the page: fitted (centered) or at actual size according to the resolution."""
-        d = self.doc()
-        img = d.flattened(QColor(255, 255, 255))
-        p = QPainter(printer)
-        page = printer.pageLayout().paintRectPixels(printer.resolution())
-        page = QRectF(0, 0, page.width(), page.height())
-        if fit:
-            s = min(page.width() / img.width(), page.height() / img.height())
-        else:
-            dpi = 72 * d.px_per_pt
-            s = printer.resolution() / max(dpi, 1)
-        w, h = img.width() * s, img.height() * s
-        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        p.drawImage(QRectF((page.width() - w) / 2, (page.height() - h) / 2, w, h), img)
-        p.end()
-
-    def file_print(self):
-        from PySide6.QtPrintSupport import QPrintDialog, QPrinter
-        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
-        dlg = QPrintDialog(printer, self)
-        if dlg.exec():
-            self._paint_page(printer)
-
     def print_preview(self):
-        """Print view: place the image on the paper (drag, resize, fill the paper) and print it as shown."""
+        """Print view: place the image on the paper (drag, resize, fill the paper) and print it as shown.
+        Print (Ctrl+P) opens this window as well, so a print always looks like the preview."""
         from .printpreview import PrintPreviewDialog
         if self.doc() is None:
             return

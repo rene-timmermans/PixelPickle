@@ -223,6 +223,7 @@ from PySide6.QtWidgets import QDialog  # noqa: E402
 opened = []
 QDialog.exec = lambda self: opened.append(type(self).__name__) or 0
 w.actions_by_id[0x812e].trigger()
-assert opened == ["PrintPreviewDialog"], opened
-print("12 File > Print view opens the window")
+w.actions_by_id[0x82ec].trigger()
+assert opened == ["PrintPreviewDialog"] * 2, opened
+print("12 File > Print view and File > Print (Ctrl+P) open the window")
 print("OK")

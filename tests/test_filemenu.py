@@ -33,9 +33,10 @@ d.undo(); assert d.layers[0].image.pixelColor(5, 5) == QColor(255, 0, 0)
 d.set_modified(False)
 print("1 To previous version (and undoable again)")
 # print preview and printing to PDF
-from PySide6.QtPrintSupport import QPrinter  # noqa: E402
-pr = QPrinter(); pr.setOutputFormat(QPrinter.OutputFormat.PdfFormat); pr.setOutputFileName(os.path.join(tmp, "p.pdf"))
-w._paint_page(pr); assert os.path.getsize(os.path.join(tmp, "p.pdf")) > 500
+from pixelpickle.printpreview import PDF, PrintPreviewDialog  # noqa: E402
+dlg = PrintPreviewDialog(w, d); dlg.printer_box.setCurrentIndex(dlg.printer_box.findData(PDF))
+QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (os.path.join(tmp, "p.pdf"), ""))
+dlg.print_now(); assert os.path.getsize(os.path.join(tmp, "p.pdf")) > 500
 print("2 Printing (tested to PDF)")
 # export and use own brush
 q = QPainter(d.layers[0].image); q.fillRect(0, 0, 80, 60, QColor(255, 255, 255)); q.fillRect(20, 20, 30, 10, QColor(0, 0, 0)); q.end()
