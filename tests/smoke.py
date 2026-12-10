@@ -154,7 +154,7 @@ print("tools tested:", len(T), "errors:", errors)
 # skip: close/open/save, and commands with consequences outside the test (printing to the real printer,
 # a screen capture with the desktop program, a file to the trash, clearing preferences)
 skip = {0xe141, 0xe102, 0x80d3, 0x801d, 0xe101, 0xe104, 0xe10b, 0xe103,
-        0x82ec, 0x812e, 0x80e1, 0x80d6, 0x8204}
+        0x82ec, 0x80e1, 0x80d6, 0x8204}
 doc.add_layer(); w.select_all()
 from PySide6.QtWidgets import QApplication as QA
 QA.clipboard().setImage(QImage(50, 40, QImage.Format.Format_ARGB32))

@@ -299,7 +299,7 @@ class MainWindow(QMainWindow):
             0xe100: self.file_new, 0xe101: self.file_open, 0xe102: self.close_active,
             0xe103: self.file_save, 0xe104: self.file_save_as, 0xe10b: lambda: self.file_save_as(copy=True),
             0xe141: self.close, 0x8012: self.preferences, 0x812d: self.export_gif, 0x814b: self.export_jpeg,
-            0x8019: self.file_revert, 0x80d6: self.file_delete, 0x82ec: self.print_preview, 0x812e: self.print_preview,
+            0x8019: self.file_revert, 0x80d6: self.file_delete, 0x82ec: self.file_print,
             0x80e0: self.capture_setup, 0x80e1: self.capture_start, 0x8203: self.import_brush,
             0x8201: self.export_brush, 0x815b: self.export_png, 0x8174: self.export_image_map,
             0x822c: self.export_frame, 0x815c: self.export_shape, 0x801b: self.batch_process,
@@ -553,7 +553,6 @@ class MainWindow(QMainWindow):
         self.std_toolbar = tb
         icons = {0xe100: glyph_icon("new"), 0xe101: glyph_icon("open"),
                  0xe103: glyph_icon("💾"), 0xe104: glyph_icon("save_as"), 0x82ec: glyph_icon("🖨"),
-                 0x812e: glyph_icon("print_preview"),
                  0xe12b: glyph_icon("↶"), 0xe12c: glyph_icon("↷"), 0x80d1: glyph_icon("⤢"),
                  0x8242: glyph_icon("↻"), 0x8243: glyph_icon("↺"), 0x801d: glyph_icon("fullscreen"),
                  0x8136: glyph_icon("zoom_out"), 0x8132: glyph_icon("zoom_in")}
@@ -1228,9 +1227,9 @@ class MainWindow(QMainWindow):
         d.set_modified(False)
         self.close_active()
 
-    def print_preview(self):
-        """Print view: place the image on the paper (drag, resize, fill the paper) and print it as shown.
-        Print (Ctrl+P) opens this window as well, so a print always looks like the preview."""
+    def file_print(self):
+        """Print through the print view: place the image on the paper (drag, resize, fill the paper) and
+        print it exactly as shown."""
         from .printpreview import PrintPreviewDialog
         if self.doc() is None:
             return

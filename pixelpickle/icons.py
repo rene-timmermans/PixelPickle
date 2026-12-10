@@ -578,15 +578,6 @@ def printer(p, fill):
     p.drawRect(QRectF(7, 14, 10, 7))
 
 
-def print_preview(p, fill):
-    # page with a folded corner and a magnifying glass over the bottom right
-    p.drawPath(_path((14, 3), (4, 3), (4, 21), (11, 21)))
-    p.drawPath(_path((14, 3), (18, 7), (18, 10)))
-    p.drawPath(_path((14, 3), (14, 7), (18, 7)))
-    p.drawEllipse(P(15, 15), 3.5, 3.5)
-    p.drawLine(P(17.6, 17.6), P(21, 21))
-
-
 def _curved(p, left):
     path = QPainterPath()
     if left:
@@ -782,7 +773,7 @@ ICONS = {
     "🔁": replace, "🧽": scratch, "⎘": clone, "🪣": fill_tool, "🖍": crayon, "👁": eye, "📐": straighten, "⏢": perspective, "〰": scratch_remover, "oil": oil, "chalk": chalk, "pastel": pastel, "crayon_wax": crayon_wax, "pencil": pencil, "warp": warp, "mesh": mesh, "makeover": makeover, "object_remover": object_remover, "marker": marker, "knife": knife,
     "⛶": crop, "▭": rect, "⬭": ellipse, "✶": star, "💬": bubble, "✒": pen_tool, "A": text,
     # default toolbar
-    "new": new_doc, "open": open_doc, "💾": save, "save_as": save_as, "🖨": printer, "print_preview": print_preview, "↶": undo, "↷": redo,
+    "new": new_doc, "open": open_doc, "💾": save, "save_as": save_as, "🖨": printer, "↶": undo, "↷": redo,
     "⤢": resize, "↻": rotate_cw, "↺": rotate_ccw, "fullscreen": fullscreen, "zoom_in": zoom_in, "zoom_out": zoom_out,
     # palettes
     "layer_new": layer_new, "delete": delete, "gear": gear, "up": up, "down": down, "merge_down": merge_down,

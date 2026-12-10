@@ -95,9 +95,7 @@ q = QPainter(d.layers[0].image); q.fillRect(0, 0, 400, 200, QColor(200, 0, 0)); 
 d.px_per_pt = 100 / 72  # 100 dpi: actual size 101.6 x 50.8 mm
 w.add_document(d); app.processEvents()
 tb = w.std_toolbar.actions()
-assert w.actions_by_id[0x812e] in tb, "print view in the standard toolbar"
-assert tb.index(w.actions_by_id[0x812e]) == tb.index(w.actions_by_id[0x82ec]) + 1, "right after the print button"
-assert not w.actions_by_id[0x812e].icon().isNull()
+assert w.actions_by_id[0x82ec] in tb and 0x812e not in w.actions_by_id, "only Print, no separate print view"
 
 dlg = pp.PrintPreviewDialog(w, d)
 dlg.printer_box.setCurrentIndex(dlg.printer_box.findData(pp.PDF))
@@ -222,8 +220,7 @@ print("11 Printing to PDF; the placement and paper are remembered")
 from PySide6.QtWidgets import QDialog  # noqa: E402
 opened = []
 QDialog.exec = lambda self: opened.append(type(self).__name__) or 0
-w.actions_by_id[0x812e].trigger()
 w.actions_by_id[0x82ec].trigger()
-assert opened == ["PrintPreviewDialog"] * 2, opened
-print("12 File > Print view and File > Print (Ctrl+P) open the window")
+assert opened == ["PrintPreviewDialog"], opened
+print("12 File > Print (Ctrl+P) opens the window")
 print("OK")

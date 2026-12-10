@@ -92,7 +92,7 @@ niet hoeft te zoeken.
   OpenRaster (.ora, de open standaard waarin lagen en vectoren bewaard blijven) en .pspimage
   (openen van bestaande bestanden, en opslaan als extra keuze).
 - PNG-optimalisatie, afbeelding met hyperlinks (HTML) en schermopname.
-- Afdrukweergave waarin je ziet wat je krijgt: versleep en vergroot de afbeelding op het papier (A3 tot
+- Afdrukken in een venster waarin je ziet wat je krijgt: versleep en vergroot de afbeelding op het papier (A3 tot
   Legal, staand of liggend), typ positie en afmeting in mm of maak hem papiervullend; ontgrendel de
   verhouding om breedte en hoogte los in te stellen. Randloos afdrukken op printers die het kunnen, of
   opslaan als PDF.
