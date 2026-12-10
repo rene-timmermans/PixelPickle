@@ -672,6 +672,7 @@ class MainWindow(QMainWindow):
                 self._idle_opts = True
 
     def on_active(self, sw):
+        self._maximize_tab(sw)
         if sw is None:
             if self.mdi.subWindowList():
                 return
@@ -1022,6 +1023,7 @@ class MainWindow(QMainWindow):
         return sw
 
     def _after_close(self):
+        self._maximize_tab()
         self.update_actions()
         self.autosaver.cleanup()
 
@@ -2894,10 +2896,21 @@ class MainWindow(QMainWindow):
         self.mdi.setTabsMovable(True)
         self.mdi.setDocumentMode(True)
         self._hook_tabbar()
+        self._maximize_tab()
         self.settings.setValue("tabs", "true" if on else "false")
         a = getattr(self, "actions_by_id", {}).get(0x82ce)
         if a:
             a.setChecked(on)
+
+    def _maximize_tab(self, sw=None):
+        """With tabs the current image always fills the whole area. Qt only passes the maximized state on to
+        the next tab if the closed window was still the active one; depending on the order of events that is
+        not always the case, and the next image then appeared as a small loose window between the tabs."""
+        if self.mdi.viewMode() != QMdiArea.ViewMode.TabbedView:
+            return
+        sw = sw or self.mdi.currentSubWindow() or self.mdi.activeSubWindow()
+        if sw is not None and not sw.isMaximized():
+            sw.showMaximized()
 
     def _hook_tabbar(self):
         """Context menu on the tabs (Qt only creates the tab bar once there are documents)."""
