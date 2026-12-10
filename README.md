@@ -175,6 +175,11 @@ Arabisch (van rechts naar links). Bij de eerste start is de taal Engels. Kies ee
 
 ## Wat er nieuw is
 
+**1.9.1** Preciezer werken: punten springen alleen nog naar het raster als het raster zichtbaar is. Voorheen kon
+uitlijnen op raster aan staan terwijl het raster verborgen was, waardoor selecties en andere gereedschappen naar
+onzichtbare lijnen sprongen. Het raster geldt nu voor alle afbeeldingen en wordt onthouden. Houd Alt ingedrukt om
+een punt zonder uitlijnen te plaatsen.
+
 **1.9.0** Afdrukken in een venster waarin je ziet wat je krijgt: versleep en vergroot de afbeelding op het papier,
 typ positie en afmeting in mm of maak hem papiervullend. Ontgrendel de verhouding om breedte en hoogte los in te
 stellen. Kies papier van A3 tot Legal, staand of liggend, randloos afdrukken op printers die het kunnen, of opslaan

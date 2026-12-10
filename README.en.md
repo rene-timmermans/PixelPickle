@@ -173,6 +173,10 @@ Arabic (right to left). The language on first launch is English. Choose another 
 
 ## What's new
 
+**1.9.1** More precise work: points only snap to the grid while the grid is visible. Before, snap to grid could be
+on while the grid was hidden, so selections and other tools jumped to lines you could not see. The grid now applies
+to all images and is remembered. Hold Alt to place a point without snapping.
+
 **1.9.0** Printing in a window where what you see is what you get: drag and resize the image on the paper, type
 the position and size in mm or fill the paper. Unlock the aspect ratio to set width and height independently.
 Choose paper from A3 to Legal, portrait or landscape, borderless printing on printers that support it, or save as
