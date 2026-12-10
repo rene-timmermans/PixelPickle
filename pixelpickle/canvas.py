@@ -298,9 +298,12 @@ class Canvas(QWidget):
     def rulers_on(self):
         return bool(self.main.view_opts.get("rulers"))
 
-    def tool_point(self, pos):
-        """Document point for the tool, snapped to the grid or guides when that is enabled."""
+    def tool_point(self, pos, mods=None):
+        """Document point for the tool, snapped to the grid or guides when that is enabled.
+        Holding Alt skips snapping, for a single precise point close to a line."""
         pt = self.to_doc(pos)
+        if mods is not None and mods & Qt.KeyboardModifier.AltModifier:
+            return pt
         if getattr(self.main.tool, "snaps", False):
             from .viewaids import snap
             pt = snap(self, pt)
@@ -392,7 +395,7 @@ class Canvas(QWidget):
             self.main.statusBar().showMessage("Dit is een lagengroep. Kies een laag in de groep om op te werken.", 4000)
             return
         try:
-            self.main.tool.press(self, self.tool_point(e.position()), e)
+            self.main.tool.press(self, self.tool_point(e.position(), e.modifiers()), e)
         except Exception as ex:  # never let the program crash
             self.main.report_error(ex)
 
@@ -427,7 +430,7 @@ class Canvas(QWidget):
             if not self.autoscroll.isActive():
                 self.autoscroll.start()
         try:
-            self.main.tool.move(self, self.tool_point(e.position()), e)
+            self.main.tool.move(self, self.tool_point(e.position(), e.modifiers()), e)
             if not e.buttons() and not self.space:  # the mouse pointer shows what dragging will do
                 c = self.main.tool.hover_cursor(self, pt)
                 self.setCursor(c if c is not None else self.main.tool.cursor)
@@ -489,9 +492,9 @@ class Canvas(QWidget):
         self._auto = False
         self.ox += vx
         self.oy += vy
-        # the tool follows the mouse, so the selection line or frame moves along
-        pt = self.to_doc(pos)
-        self.mouse_doc = pt
+        # the tool follows the mouse, so the selection line or frame moves along (snapped like a normal move)
+        self.mouse_doc = self.to_doc(pos)
+        pt = self.tool_point(pos, self._as_mods)
         ev = QMouseEvent(QEvent.Type.MouseMove, pos, QCursor.pos().toPointF(), Qt.MouseButton.NoButton,
                          self._as_buttons, self._as_mods)
         try:
@@ -519,12 +522,12 @@ class Canvas(QWidget):
             self.apply_cursor()
             return
         try:
-            self.main.tool.release(self, self.tool_point(e.position()), e)
+            self.main.tool.release(self, self.tool_point(e.position(), e.modifiers()), e)
         except Exception as ex:
             self.main.report_error(ex)
 
     def mouseDoubleClickEvent(self, e):
-        self.main.tool.double_click(self, self.tool_point(e.position()), e)
+        self.main.tool.double_click(self, self.tool_point(e.position(), e.modifiers()), e)
 
     def leaveEvent(self, e):
         self.mouse_doc = None

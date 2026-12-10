@@ -315,7 +315,7 @@ class MainWindow(QMainWindow):
             # "Beeld" (View) menu
             0x8007: lambda: self.canvas().actual_size(), 0x8132: lambda: self.canvas().zoom_step(True),
             0x8136: lambda: self.canvas().zoom_step(False), 0x801d: self.toggle_fullscreen,
-            0x8021: self.toggle_grid,
+            0x8021: lambda: self.toggle_view("grid"),
             0x8185: lambda: self.toggle_dock(self.dock_mat), 0x81ae: lambda: self.toggle_dock(self.dock_layers),
             0x8002: lambda: self.toggle_dock(self.dock_hist), 0x81ba: lambda: self.opt_bar.setVisible(not self.opt_bar.isVisible()),
             0x81f9: lambda: (self.tools_toolbar.setVisible(not self.tools_toolbar.isVisible()), self.sync_bar_checks()),
@@ -445,7 +445,7 @@ class MainWindow(QMainWindow):
         return H
 
     # Commands that also work without an open image (among others preferences)
-    NO_DOC = {0x8012, 0x8125, 0x80e0, 0x80e1, 0x8203, 0x801b, 0x81ad, 0x8014, 0x8152, 0x8204, 0x8216, 0x8022, 0x8159, 0x822d, 0x821d, 0x821c, 0x810a, 0x817c, 0x817a, 0x817b, 0x8155, 0xe100, 0xe101, 0xe141, 0x80e6, 0x8020, 0x8185, 0x81ae, 0x8002, 0x81ba, 0x81f9, 0xe800, 0xe801,
+    NO_DOC = {0x8012, 0x8125, 0x80e0, 0x80e1, 0x8203, 0x801b, 0x81ad, 0x8014, 0x8152, 0x8204, 0x8216, 0x8022, 0x8159, 0x822d, 0x821d, 0x821c, 0x8021, 0x810a, 0x817c, 0x817a, 0x817b, 0x8155, 0xe100, 0xe101, 0xe141, 0x80e6, 0x8020, 0x8185, 0x81ae, 0x8002, 0x81ba, 0x81f9, 0xe800, 0xe801,
               0x801d, 0x82ce, 0xe132, 0xe133, 0xe134, 0x80d3, 0x8028, 0xe140, 0xe142, 0x8151}
     CHECKABLE = {0x821f: None, 0x8185: "dock_mat", 0x81ae: "dock_layers", 0x8002: "dock_hist", 0x82ce: None, 0x8021: None,
                  0x811a: None, 0x81ba: "opt_bar", 0x8216: None, 0x81f4: None, 0x810a: None, 0x817c: None,
@@ -2820,7 +2820,7 @@ class MainWindow(QMainWindow):
         QApplication.processEvents()
         sw.canvas.fit()
 
-    VIEW_IDS = {"rulers": 0x810a, "guides": 0x817c, "snap_grid": 0x817a, "snap_guides": 0x817b}
+    VIEW_IDS = {"grid": 0x8021, "rulers": 0x810a, "guides": 0x817c, "snap_grid": 0x817a, "snap_guides": 0x817b}
 
     def _save_view_opts(self):
         import json
@@ -2833,7 +2833,7 @@ class MainWindow(QMainWindow):
                 a.setChecked(bool(self.view_opts.get(key)))
 
     def toggle_view(self, key):
-        """Rulers, guides, snap to grid and snap to guides on or off."""
+        """Grid, rulers, guides, snap to grid and snap to guides on or off (for all images, and remembered)."""
         self.view_opts[key] = not self.view_opts.get(key)
         self._save_view_opts()
         self.sync_view_checks()
@@ -2855,12 +2855,6 @@ class MainWindow(QMainWindow):
         self._save_view_opts()
         for sw in self.mdi.subWindowList():
             sw.canvas.update()
-
-    def toggle_grid(self):
-        cv = self.canvas()
-        if cv:
-            cv.show_grid = not getattr(cv, "show_grid", False)
-            cv.update()
 
     def set_tab_mode(self, on):
         self.mdi.setViewMode(QMdiArea.ViewMode.TabbedView if on else QMdiArea.ViewMode.SubWindowView)

@@ -47,8 +47,34 @@ p = cv.tool_point(QPointF(cv.ox + 120 * cv.zoom, cv.oy + 52.5 * cv.zoom)); asser
 run(0x817a)  # snap to grid
 answers.append({"grid_h": 40, "grid_v": 40, "grid_color": QColor(255, 0, 0), "guide_color": QColor(0, 200, 255), "snap_dist": 10})
 run(0x8155)
-p = cv.tool_point(QPointF(cv.ox + 82 * cv.zoom, cv.oy + 118 * cv.zoom)); assert (round(p.x()), round(p.y())) == (80, 120), p
-print("2 snapping to guides and to the grid (40 px)")
+near_grid = QPointF(cv.ox + 82 * cv.zoom, cv.oy + 118 * cv.zoom)
+# the grid is hidden: no snapping to lines you cannot see
+assert not w.view_opts["grid"]
+p = cv.tool_point(near_grid); assert (round(p.x()), round(p.y())) == (82, 118), p
+run(0x8021)  # show the grid: now it snaps
+assert w.view_opts["grid"] and w.actions_by_id[0x8021].isChecked()
+p = cv.tool_point(near_grid); assert (round(p.x()), round(p.y())) == (80, 120), p
+# Alt held: no snapping, for one precise point
+p = cv.tool_point(near_grid, Qt.KeyboardModifier.AltModifier); assert (round(p.x()), round(p.y())) == (82, 118), p
+# with a real drag: the selection starts and ends exactly where the mouse is with Alt
+w.select_tool(w.tools[0xd021])
+alt = Qt.KeyboardModifier.AltModifier
+for kind, pos in ((QEvent.Type.MouseButtonPress, QPointF(82, 118)), (QEvent.Type.MouseMove, QPointF(158, 163)),
+                  (QEvent.Type.MouseButtonRelease, QPointF(158, 163))):
+    wp = cv.to_widget(pos)
+    held = L if kind != QEvent.Type.MouseButtonRelease else Qt.MouseButton.NoButton
+    getattr(cv, {QEvent.Type.MouseButtonPress: "mousePressEvent", QEvent.Type.MouseMove: "mouseMoveEvent",
+                 QEvent.Type.MouseButtonRelease: "mouseReleaseEvent"}[kind])(
+        QMouseEvent(kind, wp, cv.mapToGlobal(wp.toPoint()), L, held, alt))
+b = d.selection_bbox(); assert (b.x(), b.y(), b.right() + 1, b.bottom() + 1) == (82, 118, 158, 163), b
+w.select_none()
+# the grid is one setting for all images and is remembered
+d2 = Document(120, 80, QColor(255, 255, 255)); cv2 = w.add_document(d2).canvas; app.processEvents()
+assert cv2.main.view_opts["grid"]
+w2 = MainWindow(); assert w2.view_opts["grid"], "remembered"; w2.close(); w2.deleteLater()
+w.mdi.currentSubWindow().close(); app.processEvents()
+w.mdi.setActiveSubWindow(w.mdi.subWindowList()[0]); app.processEvents()
+print("2 snapping to guides and to the grid (40 px), only to a visible grid, Alt skips snapping")
 # drag guide back into the ruler: gone
 g = QPointF(5, cv.oy + 50 * cv.zoom)
 cv.mousePressEvent(mouse(QEvent.Type.MouseButtonPress, g))

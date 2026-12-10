@@ -10,12 +10,13 @@ DEFAULTS = {"grid": False, "rulers": False, "guides": True, "snap_grid": False, 
 
 def snap(cv, pt):
     """Pull a point to the nearest grid point or the nearest guide, if it is within the
-    snap distance (in screen pixels)."""
+    snap distance (in screen pixels). Only to what is visible: snapping to a hidden grid or hidden guides
+    made points jump to lines you cannot see."""
     o = cv.main.view_opts
     tol = o["snap_dist"] / max(cv.zoom, 1e-6)
     x, y = pt.x(), pt.y()
     best_x = best_y = None
-    if o["snap_grid"]:
+    if o["snap_grid"] and o["grid"]:
         gx, gy = max(1, o["grid_v"]), max(1, o["grid_h"])
         cx, cy = round(x / gx) * gx, round(y / gy) * gy
         if abs(cx - x) <= tol:
@@ -34,7 +35,7 @@ def snap(cv, pt):
 
 def paint_grid(cv, p, vis):
     o = cv.main.view_opts
-    if not getattr(cv, "show_grid", False) or cv.zoom * min(o["grid_h"], o["grid_v"]) < 4:
+    if not o["grid"] or cv.zoom * min(o["grid_h"], o["grid_v"]) < 4:
         return
     p.save()
     p.setClipRect(vis)
