@@ -4,17 +4,23 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python tests/test_printpreview.py"""
 import os
 import sys
 import tempfile
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
 os.environ["XDG_DATA_HOME"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from PySide6.QtCore import QEvent, QPointF, QRectF, QSizeF, Qt  # noqa: E402
+from PySide6.QtCore import QEvent, QPointF, QRectF, QSizeF, Qt, QTimer  # noqa: E402
 from PySide6.QtGui import QColor, QImage, QMouseEvent, QPageSize, QPainter  # noqa: E402
+from PySide6.QtPrintSupport import QPrinter  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog  # noqa: E402
 
 app = QApplication(sys.argv)
 from pixelpickle import printpreview as pp  # noqa: E402
 from pixelpickle.document import Document  # noqa: E402
 from pixelpickle.mainwindow import MainWindow  # noqa: E402
+from pixelpickle import printsettings  # noqa: E402
+from pixelpickle.printdriver import ppd_options, queue_options  # noqa: E402
+from pixelpickle.printsettings import PrintColors, apply_driver_options  # noqa: E402
 
 tmp = tempfile.mkdtemp()
 
@@ -96,6 +102,22 @@ d.px_per_pt = 100 / 72  # 100 dpi: actual size 101.6 x 50.8 mm
 w.add_document(d); app.processEvents()
 tb = w.std_toolbar.actions()
 assert w.actions_by_id[0x82ec] in tb and 0x812e not in w.actions_by_id, "only Print, no separate print view"
+
+# A fresh profile with an installed queue but no system default must open the physical printer.
+from PySide6.QtPrintSupport import QPrinterInfo  # noqa: E402
+from PySide6.QtCore import QSettings  # noqa: E402
+settings = QSettings("PixelPickle", "PixelPickle")
+with patch.object(QPrinterInfo, "availablePrinterNames", return_value=["Studio"]), \
+     patch.object(QPrinterInfo, "defaultPrinterName", return_value=""), \
+     patch.object(QPrinterInfo, "printerInfo", return_value=None):
+    fresh = pp.PrintPreviewDialog(w, d)
+    assert fresh.printer_box.currentData() == "Studio"
+    fresh.close()
+    settings.setValue("print_printer", pp.PDF)
+    saved_pdf = pp.PrintPreviewDialog(w, d)
+    assert saved_pdf.printer_box.currentData() == pp.PDF
+    saved_pdf.close()
+    settings.remove("print_printer")
 
 dlg = pp.PrintPreviewDialog(w, d)
 dlg.printer_box.setCurrentIndex(dlg.printer_box.findData(pp.PDF))
@@ -206,6 +228,128 @@ assert page.pixelColor(round(5 * px), round(5 * px)) == QColor(255, 255, 255)
 assert page.pixelColor(round(15 * px), round(15 * px)) == QColor(200, 0, 0)
 print("10 Print and preview are drawn from the same rectangle in mm")
 
+# Edit through the preview button. Cancel rolls back the live image; OK keeps the job settings.
+original = dlg.view.thumb().pixelColor(0, 0)
+placement = QRectF(dlg.place)
+
+
+def edit_colors(accept):
+    child = app.activeModalWidget()
+    assert isinstance(child, pp.AdvancedPrintDialog)
+    assert not child.boxes and child.status.isVisible() and "printer" in child.status.text()
+    child.fields[0].setValue(12)
+    child.gray.setChecked(True)
+    assert dlg.view.thumb().allGray() and not child.fields[-1].isEnabled()
+    child.accept() if accept else child.reject()
+
+
+for accept in (False, True):
+    QTimer.singleShot(0, lambda: edit_colors(accept))
+    dlg.advanced.click()
+    assert dlg.place == placement and dlg.image.pixelColor(0, 0) == original
+    assert dlg.view.thumb().allGray() == accept
+assert dlg.colors.apply(dlg.image).pixelColor(0, 0) == dlg.view.thumb().pixelColor(0, 0)
+assert PrintColors(brightness=10).apply(dlg.image).pixelColor(0, 0).green() > original.green()
+assert PrintColors(contrast=10).apply(dlg.image).pixelColor(0, 0).red() > original.red()
+assert PrintColors(saturation=-100).apply(dlg.image).allGray()
+
+# Two unrelated printer capabilities: a standardized IPP queue and a resolution-only backend.
+def choice(keyword, text):
+    return SimpleNamespace(keyword=keyword, text=text, defchoice="Low", choices=[{"text": s, "choice": s} for s in ["Low", "High"]])
+
+
+driver = SimpleNamespace(optionGroups=[SimpleNamespace(subgroups=[], options=[choice("VendorPrintQuality", "Fine detail"),
+                                                                              choice("PageSize", "Page size")])])
+assert ppd_options(driver) == [("VendorPrintQuality", "Fine detail", [("Low", "Low"), ("High", "High")], "Low")]
+server = SimpleNamespace(getPrinterAttributes=lambda name, requested_attributes: {
+    "print-quality-supported": [3, 4, 5], "print-quality-default": 4,
+    "media-type-supported": ["stationery", "photographic-glossy"], "media-type-default": "stationery",
+    "printer-resolution-supported": [(300, 300, 3), (600, 1200, 3)], "printer-resolution-default": (300, 300, 3)})
+cups = SimpleNamespace(Connection=lambda: server, IPPError=RuntimeError, HTTPError=RuntimeError)
+with patch.dict(sys.modules, {"cups": cups}):
+    ipp_options = queue_options("Office")
+assert [key for key, _, _, _ in ipp_options] == ["media-type", "print-quality", "printer-resolution"]
+printer = SimpleNamespace(info=SimpleNamespace(supportedResolutions=lambda: [600, 300, 600]), printer_name="Laser")
+with patch.object(printsettings.sys, "platform", "win32"):
+    advanced = pp.AdvancedPrintDialog(dlg, printer, PrintColors(), {}, False)
+resolution = advanced.boxes["qt-resolution"]
+assert [resolution.itemText(i) for i in (1, 2)] == ["300 dpi", "600 dpi"]
+resolution.setCurrentIndex(2)
+printer_job = dlg.setup.make_printer()
+assert apply_driver_options(printer_job, advanced.options()) and printer_job.resolution() == 600
+advanced.system_properties.setChecked(True)
+assert advanced.options()["system-properties"]
+# The Windows driver owns its media modes. Accepting its settings uses the same printer for painting.
+win_printer = Mock(spec=QPrinter)
+win_printer.isValid.return_value = True
+win_printer.outputFormat.return_value = QPrinter.OutputFormat.NativeFormat
+win_printer.outputFileName.return_value = ""
+win_printer.printerName.return_value = printer.printer_name
+win_printer.resolution.return_value = 600
+win_setup = SimpleNamespace(printer_name=printer.printer_name, info=SimpleNamespace(isNull=lambda: False),
+                            make_printer=lambda: win_printer, apply_page=Mock())
+with patch.object(dlg, "setup", win_setup), patch.object(dlg, "driver_options", advanced.options()), \
+     patch("PySide6.QtPrintSupport.QPrintDialog") as native, patch.object(dlg, "paint_on", return_value=True) as paint, \
+     patch.object(dlg, "accept"):
+    native.return_value.exec.return_value = pp.QDialog.DialogCode.Rejected
+    dlg.print_now()
+    paint.assert_not_called()
+    native.return_value.exec.return_value = pp.QDialog.DialogCode.Accepted
+    dlg.print_now()
+    win_setup.apply_page.assert_called_once_with(win_printer)
+    paint.assert_called_once_with(win_printer)
+advanced.deleteLater()
+
+advanced = pp.AdvancedPrintDialog(dlg, dlg.setup, PrintColors(), {"print-quality": "4"}, False)
+advanced._show_options(ipp_options)
+quality = advanced.boxes["print-quality"]
+assert quality.currentText() == "Normaal"
+quality.setCurrentText("Hoog")
+assert advanced.boxes["media-type"].currentText() == "Gewoon papier"
+advanced.boxes["media-type"].setCurrentText("Glanzend fotopapier")
+advanced.boxes["printer-resolution"].setCurrentText("600 × 1200 dpi")
+assert advanced.options() == {"print-quality": "5", "media-type": "photographic-glossy", "printer-resolution": "600x1200dpi"}
+quality.setCurrentText("Conceptkwaliteit")
+assert advanced.options()["print-quality"] == "3"
+assert not apply_driver_options(printer_job, advanced.options()), "a PDF engine cannot apply CUPS options"
+advanced.deleteLater()
+
+# Combined presets form dependent paper/quality lists, while the job gets the driver's single value.
+presets = [("Gewoon papier-Standaard", "PLAIN_N"), ("Gewoon papier-Hoog", "PLAIN_H"),
+           ("Glanzend fotopapier-Hoog", "PHOTO_H"), ("Glanzend fotopapier-Fijn", "PHOTO_F")]
+def combined(saved):
+    editor = pp.AdvancedPrintDialog(dlg, dlg.setup, PrintColors(), saved, False)
+    editor._show_options([("MediaType", "Afdrukkwaliteit", presets, "PLAIN_N")])
+    return editor
+
+
+advanced = combined({})
+quality = advanced.boxes["MediaType"]
+assert advanced.media_box.currentText() == "Gewoon papier" and quality.currentText() == "Standaard"
+assert advanced.options() == {}, "leave the driver's defaults alone until a choice is made"
+advanced.media_box.setCurrentText("Glanzend fotopapier")
+assert [quality.itemText(i) for i in range(quality.count())] == ["Hoog", "Fijn"]
+quality.setCurrentText("Fijn")
+assert advanced.options() == {"MediaType": "PHOTO_F"}
+reopened = combined(advanced.options())
+assert reopened.media_box.currentText() == "Glanzend fotopapier" and reopened.boxes["MediaType"].currentText() == "Fijn"
+assert reopened.options() == {"MediaType": "PHOTO_F"}
+reopened.deleteLater()
+advanced.deleteLater()
+
+# Switching destinations restores only that destination's settings, including a mono-only printer.
+pdf_setup = dlg.setup
+for name, modes in (("Color", [QPrinter.ColorMode.Color]), ("Laser", [QPrinter.ColorMode.GrayScale])):
+    dlg.setup = SimpleNamespace(printer_name=name, info=SimpleNamespace(supportedColorModes=lambda: modes,
+                                                                       defaultColorMode=lambda: modes[0]))
+    dlg._load_job_settings()
+    assert dlg.driver_options == {} and dlg.colors.grayscale == (name == "Laser")
+    assert dlg.monochrome == (name == "Laser")
+dlg.setup = pdf_setup
+dlg._load_job_settings()
+assert dlg.colors == PrintColors(grayscale=True, brightness=12) and not dlg.driver_options
+print("11 Live print corrections, cancellation, geometry, and driver-specific choices")
+
 out = os.path.join(tmp, "afdruk.pdf")
 QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (out[:-4], ""))
 dlg.print_now()
@@ -214,7 +358,7 @@ assert d.print_place[1] == QRectF(50, 100, 60, 30)
 dlg2 = pp.PrintPreviewDialog(w, d)
 assert dlg2.printer_box.currentData() == pp.PDF and dlg2.place == QRectF(50, 100, 60, 30), "remembered"
 dlg2.close()
-print("11 Printing to PDF; the placement and paper are remembered")
+print("12 Printing to PDF; the placement and paper are remembered")
 
 # the menu item opens the window
 from PySide6.QtWidgets import QDialog  # noqa: E402
@@ -222,5 +366,5 @@ opened = []
 QDialog.exec = lambda self: opened.append(type(self).__name__) or 0
 w.actions_by_id[0x82ec].trigger()
 assert opened == ["PrintPreviewDialog"], opened
-print("12 File > Print (Ctrl+P) opens the window")
+print("13 File > Print (Ctrl+P) opens the window")
 print("OK")

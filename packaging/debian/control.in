@@ -4,7 +4,7 @@ Section: graphics
 Priority: optional
 Architecture: all
 Maintainer: rtimmermans <rtimmermans@infodatek.com>
-Depends: python3 (>= 3.11), python3-numpy, python3-pil, python3-pyside6.qtcore, python3-pyside6.qtgui, python3-pyside6.qtwidgets
+Depends: python3 (>= 3.11), python3-numpy, python3-pil, python3-pyside6.qtcore, python3-pyside6.qtgui, python3-pyside6.qtwidgets, python3-pyside6.qtprintsupport, python3-cups
 Recommends: fonts-noto-core, fonts-noto-cjk
 Homepage: https://github.com/rene-timmermans/PixelPickle
 Description: Photo editor for Linux with a clear, familiar tool layout

@@ -173,6 +173,10 @@ Arabic (right to left). The language on first launch is English. Choose another 
 
 ## What's new
 
+**1.10.0** The print preview now includes **Advanced settings**. On Linux, choose from the paper types,
+quality settings and resolutions offered by your printer. On Windows, you can open the printer properties
+when printing. The sheet previews grayscale, brightness, contrast and saturation for both print and PDF.
+
 **1.9.1** More precise work: points only snap to the grid while the grid is visible. Before, snap to grid could be
 on while the grid was hidden, so selections and other tools jumped to lines you could not see. The grid now applies
 to all images and is remembered. Hold Alt to place a point without snapping.

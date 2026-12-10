@@ -1,2 +1,2 @@
 """PixelPickle: a photo editor for Linux and Windows."""
-__version__ = "1.9.1"
+__version__ = "1.10.0"

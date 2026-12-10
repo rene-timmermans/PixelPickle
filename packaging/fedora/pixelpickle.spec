@@ -10,6 +10,7 @@ Requires:       python3 >= 3.11
 Requires:       python3-pyside6
 Requires:       python3-numpy
 Requires:       python3-pillow
+Requires:       python3-cups
 Recommends:     google-noto-sans-fonts
 Recommends:     google-noto-sans-cjk-fonts
 Recommends:     google-noto-sans-arabic-fonts

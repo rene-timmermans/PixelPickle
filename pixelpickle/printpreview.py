@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QGrid
                                QLabel, QMessageBox, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
 from .i18n import tr
+from .printsettings import AdvancedPrintDialog, PrintColors, apply_driver_options
 from .tools import SliderDoubleSpinBox
 from .tools.base import draw_dashed
 
@@ -184,11 +185,14 @@ class PaperSetup:
             QPrinter(QPrinter.PrinterMode.HighResolution)
         if self.info is None:
             pr.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+        self.apply_page(pr)
+        return pr
+
+    def apply_page(self, pr):
         page = self.borderless_page if (self.borderless and self.borderless_page is not None) else QPageSize(self.paper_id)
         pr.setPageSize(page)
         pr.setPageOrientation(QPageLayout.Orientation.Landscape if self.landscape else QPageLayout.Orientation.Portrait)
         pr.setFullPage(True)  # painter origin = corner of the paper, so the mm positions are exact
-        return pr
 
 
 # ---------------------------------------------------------------- the sheet on screen
@@ -206,6 +210,7 @@ class PageView(QWidget):
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._thumb = None
+        self._proof = None
 
     # mm <-> widget
     def _scale(self):
@@ -285,7 +290,10 @@ class PageView(QWidget):
             m = 1600
             self._thumb = img if max(img.width(), img.height()) <= m else img.scaled(
                 m, m, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-        return self._thumb
+        colors = self.dlg.colors
+        if self._proof is None or self._proof[0] != colors:
+            self._proof = (colors, colors.apply(self._thumb))
+        return self._proof[1]
 
     def paintEvent(self, e):
         p = QPainter(self)
@@ -324,6 +332,7 @@ class PrintPreviewDialog(QDialog):
         self.setWindowTitle(tr("Afdrukweergave"))
         self.main, self.doc = main, doc
         self.image = doc.flattened(QColor(255, 255, 255))
+        self.job_settings = {}  # accepted settings by destination for this print session
         self.aspect = self.image.width() / max(1, self.image.height())
         self.dpi = max(1.0, 72 * doc.px_per_pt)
         self._busy = False
@@ -336,9 +345,11 @@ class PrintPreviewDialog(QDialog):
         for n in names:
             self.printer_box.addItem(n, n)
         self.printer_box.addItem(tr("Opslaan als PDF"), PDF)
-        want = st.value("print_printer", default if default in names else PDF)
+        # A CUPS queue can be installed without being the system default.
+        fallback = default if default in names else (names[0] if len(names) == 1 else PDF)
+        want = st.value("print_printer", fallback)
         i = self.printer_box.findData(want)
-        self.printer_box.setCurrentIndex(i if i >= 0 else self.printer_box.count() - 1)
+        self.printer_box.setCurrentIndex(i if i >= 0 else self.printer_box.findData(fallback))
         self.paper_box = QComboBox()
         for pid, name in PAPERS:
             self.paper_box.addItem(name, pid)
@@ -365,7 +376,6 @@ class PrintPreviewDialog(QDialog):
         self.scale_f = field(" %")
         self.lock = QCheckBox(tr("Verhouding ontgrendelen"))
         self.lock.setToolTip(tr("Breedte en hoogte los van elkaar instellen; de afbeelding wordt dan uitgerekt."))
-        self.lock.toggled.connect(self._lock_toggled)
         self.ppi = QLabel()
 
         self.view = PageView(self)
@@ -382,6 +392,9 @@ class PrintPreviewDialog(QDialog):
             g.addWidget(QLabel(label), row, 0)
             g.addWidget(w, row, 1)
         g.addWidget(self.borderless_box, 3, 0, 1, 2)
+        self.advanced = QPushButton(tr("Geavanceerde instellingen"))
+        self.advanced.clicked.connect(self._advanced_settings)
+        g.addWidget(self.advanced, 4, 0, 1, 2)
 
         place = QGroupBox(tr("Plaats en afmeting"))
         g = QGridLayout(place)
@@ -426,12 +439,14 @@ class PrintPreviewDialog(QDialog):
         self.resize(980, 700)
 
         self.setup = self._make_setup()
+        self._load_job_settings()
         saved = getattr(doc, "print_place", None)  # the placement of the previous time, for this image
         if saved and saved[0] == (self.setup.paper_id, self.setup.landscape):
             self.lock.setChecked(saved[2])
             self.place = clamp_rect(saved[1], self.setup.printable())
         else:
             self.place = fit_rect(self.setup.printable(), self.aspect, True)
+        self.lock.toggled.connect(self._lock_toggled)
         for box in (self.printer_box, self.paper_box, self.orient_box):
             box.currentIndexChanged.connect(self._paper_changed)
         self.borderless_box.toggled.connect(self._paper_changed)
@@ -444,6 +459,30 @@ class PrintPreviewDialog(QDialog):
     def _make_setup(self):
         return PaperSetup(self.printer_box.currentData(), self.paper_box.currentData(),
                           self.orient_box.currentIndex() == 1, self.borderless_box.isChecked())
+
+    def _load_job_settings(self):
+        from PySide6.QtPrintSupport import QPrinter
+        info = self.setup.info
+        gray = QPrinter.ColorMode.GrayScale
+        self.monochrome = bool(info and set(info.supportedColorModes()) == {gray})
+        default = PrintColors(grayscale=self.monochrome or bool(info and info.defaultColorMode() == gray))
+        self.colors, self.driver_options = self.job_settings.get(self.setup.printer_name, (default, {}))
+
+    def _preview_colors(self, colors):
+        self.colors = colors
+        self.view.update()
+
+    def _advanced_settings(self):
+        saved = self.colors
+        dlg = AdvancedPrintDialog(self, self.setup, saved, self.driver_options, self.monochrome)
+        dlg.colorsChanged.connect(self._preview_colors)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            self._preview_colors(dlg.colors())
+            self.driver_options = dlg.options()
+            self.job_settings[self.setup.printer_name] = (self.colors, self.driver_options)
+        else:
+            self._preview_colors(saved)
+        dlg.deleteLater()
 
     def set_place(self, r):
         self.place = QRectF(r)
@@ -527,6 +566,7 @@ class PrintPreviewDialog(QDialog):
         filled = abs(self.place.width() - fit_rect(old, self.aspect, self.keep()).width()) < 0.05 and \
             abs(self.place.height() - fit_rect(old, self.aspect, self.keep()).height()) < 0.05
         self.setup = self._make_setup()
+        self._load_job_settings()
         area = self.setup.printable()
         if filled:  # was paper-filling: stays paper-filling on the new sheet
             self.place = fit_rect(area, self.aspect, self.keep())
@@ -564,14 +604,37 @@ class PrintPreviewDialog(QDialog):
 
     def paint_on(self, printer):
         """Print the page as shown."""
-        p = QPainter(printer)
-        render_page(p, printer.resolution() / MM_PER_INCH, self.image, self.place, self.setup.printable())
-        p.end()
+        p = QPainter()
+        if not p.begin(printer):
+            return False
+        render_page(p, printer.resolution() / MM_PER_INCH, self.colors.apply(self.image), self.place, self.setup.printable())
+        return p.end()
 
     def print_now(self):
+        from PySide6.QtPrintSupport import QPrinter
         pr = self.setup.make_printer()
+        options = self.driver_options.copy()
+        show_properties = options.pop("system-properties", False)
+        if self.setup.info is not None:
+            if self.setup.info.isNull() or not pr.isValid() or pr.outputFormat() != QPrinter.OutputFormat.NativeFormat:
+                QMessageBox.warning(self, tr("Afdrukweergave"), tr("De printer is niet beschikbaar."))
+                return
+            if not apply_driver_options(pr, options):
+                QMessageBox.warning(self, tr("Afdrukweergave"), tr("De printer accepteert deze instellingen niet."))
+                return
+            pr.setColorMode(QPrinter.ColorMode.GrayScale if self.colors.grayscale else QPrinter.ColorMode.Color)
         pr.setCopyCount(self.copies.value())
         pr.setDocName(self.doc.title().removesuffix(" *"))
+        if self.setup.info is not None and show_properties:
+            from PySide6.QtPrintSupport import QPrintDialog
+            native = QPrintDialog(pr, self)
+            native.setOptions(QPrintDialog.PrintDialogOption(0))
+            if native.exec() != QDialog.DialogCode.Accepted:
+                return
+            if pr.printerName() != self.setup.printer_name or pr.outputFileName():
+                QMessageBox.information(self, tr("Afdrukweergave"), tr("Kies de gewenste printer in de afdrukweergave."))
+                return
+            self.setup.apply_page(pr)
         if self.setup.info is None:
             import os
             from .paths import pictures_dir
@@ -586,5 +649,7 @@ class PrintPreviewDialog(QDialog):
         if not pr.isValid():
             QMessageBox.warning(self, tr("Afdrukweergave"), tr("De printer is niet beschikbaar."))
             return
-        self.paint_on(pr)
-        self.accept()
+        if self.paint_on(pr):
+            self.accept()
+        else:
+            QMessageBox.warning(self, tr("Afdrukweergave"), tr("Afdrukken mislukt."))

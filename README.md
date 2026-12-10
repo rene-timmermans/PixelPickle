@@ -175,6 +175,10 @@ Arabisch (van rechts naar links). Bij de eerste start is de taal Engels. Kies ee
 
 ## Wat er nieuw is
 
+**1.10.0** In de afdrukweergave vind je nu **Geavanceerde instellingen**. Kies op Linux de papiersoort,
+afdrukkwaliteit en resolutie die je printer aanbiedt, of open op Windows de printereigenschappen bij het
+afdrukken. Grijswaarden, helderheid, contrast en verzadiging zie je direct op het vel, ook bij opslaan als PDF.
+
 **1.9.1** Preciezer werken: punten springen alleen nog naar het raster als het raster zichtbaar is. Voorheen kon
 uitlijnen op raster aan staan terwijl het raster verborgen was, waardoor selecties en andere gereedschappen naar
 onzichtbare lijnen sprongen. Het raster geldt nu voor alle afbeeldingen en wordt onthouden. Houd Alt ingedrukt om
