@@ -2511,10 +2511,7 @@ class MainWindow(QMainWindow):
             q.end()
             d.add_layer(Layer(tr("Fotolijst"), img), len(d.layers), label="Fotolijst")
             if v["out"] == 1:
-                snap = d.undo_stack[first - 1][1]
-                del d.undo_stack[first - 1:]
-                d.undo_stack.append(("Fotolijst", snap))
-                d.historyChanged.emit()
+                d.merge_history(first - 1, "Fotolijst")
             return
         style, t = imgops.FRAMES[v["s"]], v["t"]
         outside = v["out"] == 1 or style == "shadow"
@@ -2534,10 +2531,7 @@ class MainWindow(QMainWindow):
         else:
             d.add_layer(layer, len(d.layers), label="Fotolijst")
         if outside:  # enlarging the canvas and adding the frame is one step together
-            snap = d.undo_stack[first - 1][1]
-            del d.undo_stack[first - 1:]
-            d.undo_stack.append(("Fotolijst", snap))
-            d.historyChanged.emit()
+            d.merge_history(first - 1, "Fotolijst")
 
     # ---------------------------------------------------------------- "Selecties" > "Wijzigen" (Modify), related
     def _sel_array(self, d):

@@ -482,3 +482,40 @@ def snap_path(G: np.ndarray, a, b, rng: int, depth=3):
     left = snap_path(G, a, mid, rng, depth - 1)
     right = snap_path(G, mid, b, rng, depth - 1)
     return left + right[1:]
+
+
+# ---------------------------------------------------------------- content bounds
+_RECTS = {}
+
+
+def content_rect(img: QImage, kind="alpha", compute=True):
+    """Bounding rect of the pixels that have an effect, cached per image version (cacheKey):
+    alpha  = not transparent (raster layers),
+    mask   = not opaque white (mask layers: white lets everything through),
+    weight = not transparent and not black (masks of adjustment layers).
+    Returns None when not known (compute=False and not cached, or another pixel format)."""
+    key = (img.cacheKey(), kind)
+    r = _RECTS.get(key)
+    if r is not None or not compute:
+        return r
+    w, h = img.width(), img.height()
+    if img.format() != FMT or w == 0 or h == 0:
+        return None
+    a = np.frombuffer(img.constBits(), np.uint32, count=h * img.bytesPerLine() // 4)
+    a = a.reshape(h, img.bytesPerLine() // 4)[:, :w]
+    if kind == "alpha":
+        nz = a != 0  # premultiplied: transparent pixels are all zero
+    elif kind == "mask":
+        nz = a != 0xFFFFFFFF
+    else:
+        nz = (a & 0x00FFFFFF) != 0
+    rows = np.flatnonzero(nz.any(axis=1))
+    if not rows.size:
+        r = QRect()
+    else:
+        cols = np.flatnonzero(nz[rows[0]: rows[-1] + 1].any(axis=0))
+        r = QRect(int(cols[0]), int(rows[0]), int(cols[-1] - cols[0] + 1), int(rows[-1] - rows[0] + 1))
+    if len(_RECTS) > 2048:
+        _RECTS.clear()
+    _RECTS[key] = r
+    return r

@@ -6,7 +6,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QPolygon
 from PySide6.QtWidgets import QInputDialog
 
 from .. import imageops as ops
-from ..document import BG_NAMES, CM, new_image
+from ..document import BG_NAMES, CM, layer_source, new_image, set_transformed
 from ..i18n import tr
 from .base import LB, RB, SHIFT, Tool, draw_dashed
 
@@ -21,7 +21,7 @@ class LayerMover:
         self.base = QImage(d.layer().image)
         act = d.layer()
         members = [l for l in d.subtree(act) if l.kind != "group"] if act.kind == "group" else [act]
-        self.linked = [(l, QImage(l.image)) for l in d.layers
+        self.linked = [(l, layer_source(l)) for l in d.layers
                        if l in members or (act.link_set and l.link_set == act.link_set and l.adjust is None
                                            and l.kind != "group")]
         from ..textlayer import copy_text
@@ -82,11 +82,19 @@ class LayerMover:
                     layer.vector = v
                     d.render_vector(layer)
                     continue
+                src, T0 = base
+                T = T0 * QTransform.fromTranslate(dx, dy)
                 out = new_image(d.w, d.h)
                 p = QPainter(out)
-                p.drawImage(dx, dy, base)
+                if T.isTranslating() and not T.isScaling() and not T.isRotating() and T0.isIdentity():
+                    p.drawImage(dx, dy, src)
+                else:
+                    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+                    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+                    p.setTransform(T)
+                    p.drawImage(0, 0, src)
                 p.end()
-                layer.image = out
+                set_transformed(layer, out, src, T)
             d.changed.emit(QRect())
         elif self.what == "pixels":
             out = QImage(self.hole)
@@ -363,10 +371,10 @@ class PickTool(Tool):
         self.vector_base = copy_vector(d.layer().vector)
         members = self._members(d)
         self.group_base = None if members is None else [
-            (l, QImage(l.image), copy_text(l.text), copy_vector(l.vector)) for l in members]
+            (l, layer_source(l), copy_text(l.text), copy_vector(l.vector)) for l in members]
         self.drag = hit
         self.start = pt
-        self.base = QImage(d.layer().image)
+        self.base, self.base_T = layer_source(d.layer())
         self.box0 = QRectF(self.box)
         self.center = center
         self.changed_any = False
@@ -432,7 +440,8 @@ class PickTool(Tool):
                     layer.vector = objs
                     d.render_vector(layer)
                 else:
-                    layer.image = self._transformed(d, img, T)
+                    src, T0 = img
+                    set_transformed(layer, self._transformed(d, src, T0 * T), src, T0 * T)
             self.changed_any = True
             d.changed.emit(QRect())
             return
@@ -454,7 +463,7 @@ class PickTool(Tool):
             self.changed_any = True
             d.changed.emit(QRect())
             return
-        d.layer().image = self._transformed(d, self.base, T)
+        set_transformed(d.layer(), self._transformed(d, self.base, self.base_T * T), self.base, self.base_T * T)
         self.changed_any = True
         d.changed.emit(QRect())
 

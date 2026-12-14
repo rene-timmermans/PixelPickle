@@ -173,6 +173,12 @@ Arabic (right to left). The language on first launch is English. Choose another 
 
 ## What's new
 
+**1.11.0** Faster, leaner work with layers. Undo keeps only what changed in each step, so even large photos
+with many layers stay light, and the history keeps to a fixed memory limit. Layers are only computed where they
+have content, so blend modes such as Hue, Color and Luminosity, masks and layer groups refresh many times faster.
+Pick and Move always work from the original pixels of the layer: scale in steps without softening the image, and
+whatever you move past the canvas edge comes back in full when you bring it back in.
+
 **1.10.0** The print preview now includes **Advanced settings**. On Linux, choose from the paper types,
 quality settings and resolutions offered by your printer. On Windows, you can open the printer properties
 when printing. The sheet previews grayscale, brightness, contrast and saturation for both print and PDF.

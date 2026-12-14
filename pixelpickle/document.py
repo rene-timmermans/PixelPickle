@@ -3,6 +3,7 @@ import numpy as np
 from PySide6.QtCore import QObject, QPoint, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QTransform
 
+from . import history
 from . import imageops as ops
 
 FMT = ops.FMT
@@ -100,25 +101,27 @@ def _blend_fn(key, cb, cs):
 
 
 def blend_onto(dst: QImage, src: QImage, mode: int, opacity=1.0, src_rect: QRect | None = None,
-               origin=QPoint(0, 0), modes=TOOL_BLEND_MODES) -> QImage:
-    """Blend src (or the part src_rect of it) over dst; returns the result (dst is modified).
+               origin=QPoint(0, 0), modes=TOOL_BLEND_MODES, at=QPoint(0, 0)) -> QImage:
+    """Blend src (or the part src_rect of it) over dst at position at; returns the result (dst is modified).
     origin: position of dst in document coordinates (for 'Oplossen' (Dissolve))."""
     name, qt_mode, key = modes[mode]
     if src_rect is None:
-        src_rect = QRect(0, 0, dst.width(), dst.height())
+        src_rect = QRect(0, 0, dst.width() - at.x(), dst.height() - at.y())
     if qt_mode is not None:
         p = QPainter(dst)
         p.setOpacity(opacity)
         p.setCompositionMode(qt_mode)
-        p.drawImage(QPoint(0, 0), src, src_rect)
+        p.drawImage(at, src, src_rect)
         p.end()
         return dst
-    b = ops.qimage_to_rgba(dst).astype(np.float32) / 255
+    region = QRect(at, src_rect.size())
+    whole = region == QRect(0, 0, dst.width(), dst.height())
+    b = ops.qimage_to_rgba(dst if whole else dst.copy(region)).astype(np.float32) / 255
     s = ops.qimage_to_rgba(src.copy(src_rect)).astype(np.float32) / 255
     ab, as_ = b[..., 3], s[..., 3] * opacity
     cb, cs = b[..., :3], s[..., :3]
     if key == "pixelpickle:dissolve":
-        noise = _dissolve_noise(as_.shape[0], as_.shape[1], origin.x(), origin.y())
+        noise = _dissolve_noise(as_.shape[0], as_.shape[1], origin.x() + at.x(), origin.y() + at.y())
         as_ = (noise < as_).astype(np.float32)
         B = cs
     else:
@@ -130,9 +133,14 @@ def blend_onto(dst: QImage, src: QImage, mode: int, opacity=1.0, src_rect: QRect
     res = ops.rgba_to_qimage(np.rint(out))
     p = QPainter(dst)
     p.setCompositionMode(CM.CompositionMode_Source)
-    p.drawImage(0, 0, res)
+    p.drawImage(at, res)
     p.end()
     return dst
+
+
+# From this size on, composite() looks up where each layer has content (scanning a large layer once is
+# cheaper than blending all of it); smaller areas (brush dabs) only use bounds that are already known.
+BOUNDS_MIN_AREA = 512 * 512
 
 
 UNDO_LIMIT = 60
@@ -199,7 +207,11 @@ def paint_layer(layer, rect: QRect, new_local: QImage, mask: QImage | None):
 
 
 class Layer:
+    _uids = 0
+
     def __init__(self, name, image, opacity=1.0, visible=True, mode=0, lock_alpha=False):
+        Layer._uids += 1
+        self.uid = Layer._uids  # stays the same in clones, links a layer across undo steps
         self.name = name
         self.image = image
         self.opacity = opacity
@@ -216,6 +228,9 @@ class Layer:
         self.blend_ranges = None  # blend ranges: {channel: (this layer, underlying)}, see BLEND_CHANNELS
         self.vector = None      # vector layer: [object, ...] (see vectorlayer.py); image is then the rendering
         self.role = None        # "floating" (floating selection) or "seledit" (edit selection), otherwise None
+        # after Pick/Move: (original pixels, transformation, cacheKey of the result), so the next transformation
+        # starts from the original again and nothing gets cut off at the canvas edge (see layer_source)
+        self.source = None
 
     def clone(self):
         # QImage copy shares pixels until written to (copy on write)
@@ -230,7 +245,24 @@ class Layer:
         from .vectorlayer import copy_vector
         l.vector = copy_vector(self.vector)
         l.role = self.role
+        l.uid = self.uid
+        l.source = self.source
         return l
+
+
+def layer_source(layer):
+    """(pixels, transformation) to transform a raster layer from: the original from before earlier Pick/Move
+    transformations while the layer has not been changed otherwise since, else its own pixels."""
+    s = layer.source
+    if s is not None and s[2] == layer.image.cacheKey():
+        return s[0], s[1]
+    return QImage(layer.image), QTransform()
+
+
+def set_transformed(layer, image: QImage, src: QImage, T: QTransform):
+    """Give a layer the pixels made by transforming src with T, and remember where they came from."""
+    layer.image = image
+    layer.source = (src, T, image.cacheKey())
 
 
 def clone_layers(layers):
@@ -404,23 +436,29 @@ class Document(QObject):
         self.selectionChanged.emit()
 
     def push_undo(self, label):
-        self.undo_stack.append((label, self.snapshot()))
-        if len(self.undo_stack) > UNDO_LIMIT:
-            self.undo_stack.pop(0)
+        history.push(self.undo_stack, (label, self.snapshot()))
+        history.trim(self.undo_stack, UNDO_LIMIT)
         self.redo_stack.clear()
         self.set_modified(True)
         self.historyChanged.emit()
 
     def drop_last_undo(self):
         if self.undo_stack:
-            self.undo_stack.pop()
+            history.pop(self.undo_stack)
             self.historyChanged.emit()
+
+    def merge_history(self, first, label):
+        """Make undo steps first.. one step with this label (keeps the state from before step first)."""
+        while len(self.undo_stack) > first + 1:
+            history.pop(self.undo_stack)
+        self.undo_stack[first] = (label, self.undo_stack[first][1])
+        self.historyChanged.emit()
 
     def undo(self):
         if not self.undo_stack:
             return
-        label, s = self.undo_stack.pop()
-        self.redo_stack.append((label, self.snapshot()))
+        label, s = history.pop(self.undo_stack)
+        history.push(self.redo_stack, (label, self.snapshot()))
         self.restore(s)
         self.set_modified(True)
         self.historyChanged.emit()
@@ -434,13 +472,13 @@ class Document(QObject):
         cur = self.snapshot()
         if k < n:  # undo: every intermediate state goes on the redo stack
             for _ in range(n - k):
-                label, s = self.undo_stack.pop()
-                self.redo_stack.append((label, cur))
+                label, s = history.pop(self.undo_stack)
+                history.push(self.redo_stack, (label, cur))
                 cur = s
         else:  # redo
             for _ in range(k - n):
-                label, s = self.redo_stack.pop()
-                self.undo_stack.append((label, cur))
+                label, s = history.pop(self.redo_stack)
+                history.push(self.undo_stack, (label, cur))
                 cur = s
         self.restore(cur)
         self.set_modified(True)
@@ -449,8 +487,8 @@ class Document(QObject):
     def redo(self):
         if not self.redo_stack:
             return
-        label, s = self.redo_stack.pop()
-        self.undo_stack.append((label, self.snapshot()))
+        label, s = history.pop(self.redo_stack)
+        history.push(self.undo_stack, (label, self.snapshot()))
         self.restore(s)
         self.set_modified(True)
         self.historyChanged.emit()
@@ -497,28 +535,57 @@ class Document(QObject):
     def composite(self, rect: QRect | None = None, layers=None) -> QImage:
         r = self.rect() if rect is None or rect.isEmpty() else rect
         L = self.layers if layers is None else layers
+        big = r.width() * r.height() >= BOUNDS_MIN_AREA
 
-        def comp(items):
-            out = new_image(r.width(), r.height())
+        def skip(l):  # edit selection: only shown as a red layer
+            return not l.visible or l.opacity <= 0 or l.role == "seledit"
+
+        def bounds(l, kind="alpha"):
+            """Document area where layer l has an effect (None = unknown, so everywhere)."""
+            if l.kind == "group":
+                u = QRect()
+                for c in self.children(l, L):
+                    if skip(c) or c.kind == "mask" or c.adjust is not None:
+                        continue  # these never add pixels to a group
+                    b = bounds(c)
+                    if b is None:
+                        return None
+                    u = u.united(b)
+                return u
+            return ops.content_rect(l.image, kind, big)
+
+        def comp(items, rr):
+            out = new_image(rr.width(), rr.height())
+            o = rr.topLeft()
             for l in items:
-                if not l.visible or l.opacity <= 0 or l.role == "seledit":  # edit selection: only as a red layer
+                if skip(l):
                     continue
+                kind = "mask" if l.kind == "mask" else "weight" if l.adjust is not None else "alpha"
+                b = bounds(l, kind)
+                sub = rr if b is None else b.intersected(rr)
+                if sub.isEmpty():
+                    continue  # nothing of this layer within rr
+                loc = sub.translated(-o.x(), -o.y())
                 if l.kind == "group":
-                    buf = comp(self.children(l, L))
+                    buf = comp(self.children(l, L), sub)
                     if ranges_active(l.blend_ranges):
-                        buf = apply_blend_ranges(buf, out, l.blend_ranges)
-                    blend_onto(out, buf, l.mode, l.opacity, None, r.topLeft())
+                        buf = apply_blend_ranges(buf, out.copy(loc), l.blend_ranges)
+                    blend_onto(out, buf, l.mode, l.opacity, buf.rect(), o, at=loc.topLeft())
                 elif l.kind == "mask":
-                    out = apply_mask(out, l, r)
-                elif l.adjust is not None:
-                    out = apply_adjustment(out, l, r)
+                    part = apply_mask(out.copy(loc), l, sub)
+                    p = QPainter(out)
+                    p.setCompositionMode(CM.CompositionMode_Source)
+                    p.drawImage(loc.topLeft(), part)
+                    p.end()
+                elif l.adjust is not None:  # the effect may look at neighbours: always over all of rr
+                    out = apply_adjustment(out, l, rr)
                 elif ranges_active(l.blend_ranges):
-                    part = apply_blend_ranges(l.image.copy(r), out, l.blend_ranges)
-                    blend_onto(out, part, l.mode, l.opacity, None, r.topLeft())
+                    part = apply_blend_ranges(l.image.copy(sub), out.copy(loc), l.blend_ranges)
+                    blend_onto(out, part, l.mode, l.opacity, part.rect(), o, at=loc.topLeft())
                 else:
-                    blend_onto(out, l.image, l.mode, l.opacity, r, r.topLeft())
+                    blend_onto(out, l.image, l.mode, l.opacity, sub, o, at=loc.topLeft())
             return out
-        return comp(self.children(None, L))
+        return comp(self.children(None, L), r)
 
     def flattened(self, background=None) -> QImage:
         img = self.composite()

@@ -175,6 +175,13 @@ Arabisch (van rechts naar links). Bij de eerste start is de taal Engels. Kies ee
 
 ## Wat er nieuw is
 
+**1.11.0** Sneller en zuiniger werken met lagen. Ongedaan maken bewaart per stap alleen wat er veranderd is,
+zodat ook grote foto's met veel lagen licht blijven, en de geschiedenis houdt zelf een vaste geheugengrens aan.
+Lagen worden alleen verrekend waar ze inhoud hebben, waardoor mengmodi als Kleurtoon, Kleur en Luminantie, maskers
+en lagengroepen vele malen sneller verversen. Selecteren en Verplaatsen rekenen elke keer vanaf de oorspronkelijke
+pixels van de laag: schaal in stappen zonder dat de afbeelding zachter wordt, en wat je buiten het doek schuift,
+komt volledig terug als je het weer binnen haalt.
+
 **1.10.0** In de afdrukweergave vind je nu **Geavanceerde instellingen**. Kies op Linux de papiersoort,
 afdrukkwaliteit en resolutie die je printer aanbiedt, of open op Windows de printereigenschappen bij het
 afdrukken. Grijswaarden, helderheid, contrast en verzadiging zie je direct op het vel, ook bij opslaan als PDF.
