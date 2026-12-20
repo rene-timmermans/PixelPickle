@@ -175,6 +175,12 @@ Arabisch (van rechts naar links). Bij de eerste start is de taal Engels. Kies ee
 
 ## Wat er nieuw is
 
+**1.11.1** Plak een grotere afbeelding als nieuwe laag en ze blijft helemaal bewaard: Selecteren toont het
+volledige kader met alle hoekgrepen, ook buiten het doek, zodat je meteen kunt schalen en verschuiven. Slimme
+fotocorrectie en Eénstaps-fotocorrectie rekenen vele malen sneller, ook met Voorbeeld op afbeelding. De
+afdrukweergave neemt het actuele formaat over na bijsnijden of formaat wijzigen. Klik met Verplaatsen op een object
+en die laag wordt meteen actief, net als met Selecteren; dat werkt ook vanaf de achtergrondlaag.
+
 **1.11.0** Sneller en zuiniger werken met lagen. Ongedaan maken bewaart per stap alleen wat er veranderd is,
 zodat ook grote foto's met veel lagen licht blijven, en de geschiedenis houdt zelf een vaste geheugengrens aan.
 Lagen worden alleen verrekend waar ze inhoud hebben, waardoor mengmodi als Kleurtoon, Kleur en Luminantie, maskers

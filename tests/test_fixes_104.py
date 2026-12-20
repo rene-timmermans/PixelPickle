@@ -130,6 +130,30 @@ assert d.layer() is target, d.layer().name
 stroke(pick, (160, 100), (165, 100))
 assert d.layer() is other and other.image.pixelColor(172, 100).alpha() == 255
 print("9 clicking a layer with Select makes that layer active and drags it right away")
+# 9b. the same with Move, and with the background active (its frame covers the whole canvas)
+mv = next(t for t in w.tools.values() if type(t).__name__ == "MoveTool")
+oname, tname = other.name, target.name
+
+
+def named(n):
+    return next(l for l in d.layers if l.name == n)
+
+
+for tool in (pick, mv):
+    w.select_tool(tool); app.processEvents()
+    d.active = 0; d.structureChanged.emit(); pick._stale = True
+    r0 = bb(named(oname))
+    stroke(tool, (r0.center().x() + 3, r0.center().y() + 3), (r0.center().x() + 3, r0.center().y() - 2))
+    assert d.layer().name == oname, (type(tool).__name__, d.layer().name)
+    assert bb(d.layer()) == r0.translated(0, -5), (type(tool).__name__, bb(d.layer()), r0)
+    c = bb(named(tname)).center()
+    stroke(tool, (c.x(), c.y()), (c.x(), c.y()))
+    assert d.layer().name == tname, (type(tool).__name__, d.layer().name)
+# Move: a click on an empty spot keeps the active layer (and moves it)
+d.active = d.layers.index(named(oname)); w.select_tool(mv)
+stroke(mv, (5, 5), (6, 5))
+assert d.layer().name == oname
+print("9b clicking a layer with Move or from the background makes that layer active")
 # 10. adjustments and effects on a layer group: each raster layer in the group
 from pixelpickle.effectdialog import EffectDialog
 from pixelpickle import dialogs

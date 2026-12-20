@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
 os.environ["XDG_DATA_HOME"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from PySide6.QtCore import QEvent, QPointF, QRectF, QSizeF, Qt, QTimer  # noqa: E402
+from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, QSize, QSizeF, Qt, QTimer  # noqa: E402
 from PySide6.QtGui import QColor, QImage, QMouseEvent, QPageSize, QPainter  # noqa: E402
 from PySide6.QtPrintSupport import QPrinter  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog  # noqa: E402
@@ -358,7 +358,14 @@ assert d.print_place[1] == QRectF(50, 100, 60, 30)
 dlg2 = pp.PrintPreviewDialog(w, d)
 assert dlg2.printer_box.currentData() == pp.PDF and dlg2.place == QRectF(50, 100, 60, 30), "remembered"
 dlg2.close()
-print("12 Printing to PDF; the placement and paper are remembered")
+# after cropping the image is placed afresh with its new proportions, not in the old frame
+d.crop(QRect(0, 0, d.w // 2, d.h))
+dlg3 = pp.PrintPreviewDialog(w, d)
+assert dlg3.image.size() == QSize(d.w, d.h), dlg3.image.size()
+assert abs(dlg3.place.width() / dlg3.place.height() - d.w / d.h) < 0.01, (dlg3.place, d.w, d.h)
+dlg3.close()
+d.undo()
+print("12 Printing to PDF; the placement and paper are remembered, a cropped image is placed afresh")
 
 # the menu item opens the window
 from PySide6.QtWidgets import QDialog  # noqa: E402

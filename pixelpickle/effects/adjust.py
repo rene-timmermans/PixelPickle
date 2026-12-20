@@ -26,17 +26,24 @@ def _valid(a):
     return m if m.any() else np.ones(a.shape[:2], bool)
 
 
-def _pct(ch, mask, p):
-    """Percentile p (0..100) of a uint8 channel within the mask (via histogram)."""
-    hist = np.bincount(ch[mask].ravel(), minlength=256).astype(np.float64)
+def _hists(a):
+    """Histograms (3, 256) of R, G and B over the non-transparent pixels (all pixels when none are)."""
+    m = a[..., 3] > 0
+    full = m.all() or not m.any()
+    return np.stack([np.bincount((a[..., c] if full else a[..., c][m]).ravel(), minlength=256)
+                     for c in range(3)]).astype(np.float64)
+
+
+def _hist_pct(hist, p):
+    """Percentile p (0..100) of a channel histogram."""
     cdf = np.cumsum(hist)
     return int(np.searchsorted(cdf, cdf[-1] * p / 100.0))
 
 
-def _stretch_bounds(a, clip=0.5):
-    m = _valid(a)
-    lo = np.array([_pct(a[..., c], m, clip) for c in range(3)], np.float32)
-    hi = np.array([_pct(a[..., c], m, 100 - clip) for c in range(3)], np.float32)
+def _stretch_bounds(a, clip=0.5, hists=None):
+    h = _hists(a) if hists is None else hists
+    lo = np.array([_hist_pct(h[c], clip) for c in range(3)], np.float32)
+    hi = np.array([_hist_pct(h[c], 100 - clip) for c in range(3)], np.float32)
     hi = np.maximum(hi, lo + 1)
     return lo, hi
 
@@ -149,10 +156,35 @@ def _vmean(x, r):
     return (c[hi] - c[lo]) / (hi - lo).reshape((-1,) + (1,) * (x.ndim - 1)).astype(np.float32)
 
 
+def _wide_blur(y, radius):
+    """blur() for a large radius on a 2D array: computed on a copy reduced by k (block means), then
+    scaled back up bilinearly. The result is smooth anyway, so this looks the same and is much faster."""
+    k = int(radius // 8)
+    h, w = y.shape
+    if k < 2 or h < 4 * k or w < 4 * k:
+        return blur(y, radius)
+    hs, ws = h // k, w // k
+    small = y[:hs * k, :ws * k].reshape(hs, k, ws, k).mean(axis=(1, 3), dtype=np.float32)
+    small = blur(small, radius / k)
+
+    def axis_weights(n, m):  # sample positions of n output pixels in m block centers
+        pos = np.clip((np.arange(n, dtype=np.float32) + 0.5) / k - 0.5, 0, m - 1)
+        i0 = np.minimum(pos.astype(np.int32), m - 2)
+        return i0, (pos - i0).astype(np.float32)
+
+    r0, fr = axis_weights(h, hs)
+    c0, fc = axis_weights(w, ws)
+    rows = small[r0] * (1 - fr)[:, None] + small[r0 + 1] * fr[:, None]  # (h, ws)
+    out = np.take(rows, c0, axis=1)
+    out *= (1 - fc)[None]
+    out += np.take(rows, c0 + 1, axis=1) * fc[None]
+    return out
+
+
 def _tone(rgb, shadows, highlights, base_r):
     """Shadows (+ = lighter) and highlights (+ = lighter, - = darker) via a local luminance mask."""
     y = _lum(rgb)
-    base = blur(y, base_r) / 255
+    base = _wide_blur(y, base_r) / 255
     base = np.clip(base * 0.6 + (y / 255) * 0.4, 0, 1)
     ws = np.clip(1 - base / 0.6, 0, 1) ** 2
     wh = np.clip((base - 0.4) / 0.6, 0, 1) ** 2
@@ -167,6 +199,24 @@ def _unsharp(rgb, radius, amount):
     return rgb + (rgb - blur(rgb, radius)) * amount
 
 
+def _unsharp_lum(rgb, radius, amount):
+    """Unsharp mask on the luminance only: a third of the work of _unsharp and no color fringes."""
+    if amount == 0 or radius < 1:
+        return rgb
+    y = _lum(rgb)
+    d = (y - blur(y, radius)) * np.float32(amount)
+    return rgb + d[..., None]
+
+
+def _gamma(rgb, g):
+    """255 * (rgb / 255) ** g through a fine lookup table (4 steps per level) instead of a power per value."""
+    lut = (255 * (np.arange(1021, dtype=np.float32) / 1020) ** g).astype(np.float32)
+    idx = np.clip(rgb, 0, 255)
+    idx *= np.float32(4)
+    idx += np.float32(0.5)
+    return np.take(lut, idx.astype(np.uint16))
+
+
 def _premul(a):
     al = a[..., 3:4].astype(np.float32) / 255
     return np.dstack([a[..., :3].astype(np.float32) * al, al * 255])
@@ -178,21 +228,38 @@ def _unpremul(p):
     return np.dstack([to_u8(rgb), to_u8(al[..., 0])])
 
 
-def _auto_fix(a, strength=1.0):
-    rgb = _rgb(a)
-    lo, hi = _stretch_bounds(a, 0.5)
+_LUM = np.array([0.299, 0.587, 0.114], np.float32)
+
+
+def _auto_luts(a):
+    """Per-channel tone curves (3, 256) of the automatic fix: stretching plus a gamma that brings the
+    average luminance towards the middle. Derived from the histograms alone."""
+    h = _hists(a)
+    lo, hi = _stretch_bounds(a, 0.5, h)
     # mix of per-channel stretching (removes color cast) and joint stretching (keeps color)
     lo2 = lo * 0.6 + lo.min() * 0.4
     hi2 = hi * 0.6 + hi.max() * 0.4
-    st = (rgb - lo2) / np.maximum(hi2 - lo2, 1) * 255
-    st = np.clip(st, 0, 255)
-    m = _valid(a)
-    mean = float(_lum(st)[m].mean()) / 255
+    v = np.arange(256, dtype=np.float32)
+    luts = np.clip((v[None] - lo2[:, None]) / np.maximum(hi2 - lo2, 1)[:, None] * 255, 0, 255)
+    mean = float((_LUM[:, None] * h * luts).sum() / max(h[0].sum(), 1)) / 255
     g = np.clip(np.log(0.5) / np.log(np.clip(mean, 0.05, 0.95)), 0.75, 1.33)
     g = 1 + (g - 1) * 0.5
-    st = 255 * (st / 255) ** (1 / g)
-    st = _sat(st, 1.12)
-    return rgb + (st - rgb) * strength
+    return (255 * (luts / 255) ** (1 / g)).astype(np.float32)
+
+
+def _auto_fix(a, sat=1.12):
+    """Automatic color balance and levels, then saturation sat. Works with lookup tables per channel:
+    out = sat * curve(c) - (sat - 1) * luminance, so a 12 megapixel photo takes a fraction of a second."""
+    luts = _auto_luts(a)
+    y = np.empty(a.shape[:2], np.float32)
+    np.take((_LUM[0] * luts[0]), a[..., 0], out=y)
+    y += np.take(_LUM[1] * luts[1], a[..., 1])
+    y += np.take(_LUM[2] * luts[2], a[..., 2])
+    y *= np.float32(sat - 1)
+    out = np.empty(a.shape[:2] + (3,), np.float32)
+    for c in range(3):
+        np.subtract(np.take(np.float32(sat) * luts[c], a[..., c]), y, out=out[..., c])
+    return out
 
 
 # ------------------------------------------------------------------ photo correction
@@ -210,14 +277,13 @@ def one_step_fix(a, ctx):
 def smart_fix(a, ctx, brightness, shadows, highlights, saturation, focus, auto):
     rgb = _auto_fix(a) if auto else _rgb(a)
     if brightness:
-        g = 2 ** (-brightness / 100)
-        rgb = 255 * (np.clip(rgb, 0, 255) / 255) ** g
+        rgb = _gamma(rgb, 2 ** (-brightness / 100))
     if shadows or highlights:
         rgb = _tone(rgb, shadows, highlights, max(1, max(a.shape[:2]) / 60))
     if saturation:
         rgb = _sat(rgb, 1 + saturation / 100)
     if focus:
-        rgb = _unsharp(rgb, _px(1.5, ctx, 0), focus / 60)
+        rgb = _unsharp_lum(rgb, _px(1.5, ctx, 0), focus / 60)
     return with_rgb(a, rgb)
 
 

@@ -5,8 +5,7 @@ from PySide6.QtCore import QPointF, QRect, QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QPolygonF, QTransform
 from PySide6.QtWidgets import QInputDialog
 
-from .. import imageops as ops
-from ..document import BG_NAMES, CM, layer_source, new_image, set_transformed
+from ..document import BG_NAMES, CM, layer_bounds, layer_source, new_image, set_transformed
 from ..i18n import tr
 from .base import LB, RB, SHIFT, Tool, draw_dashed
 
@@ -117,6 +116,20 @@ class LayerMover:
         d.structureChanged.emit()
 
 
+def is_background(d, layer):
+    return d.layers.index(layer) == 0 and layer.name in BG_NAMES
+
+
+def activate_layer(cv, layer):
+    """Make layer the active layer (click on it with Pick or Move)."""
+    d = cv.doc
+    d.active = d.layers.index(layer)
+    if layer.vector is not None:
+        d.vsel = []
+    d.structureChanged.emit()
+    cv.update()
+
+
 class MoveTool(Tool):
     context_menu = True
     edits_pixels = False
@@ -128,8 +141,30 @@ class MoveTool(Tool):
         super().__init__(main)
         self.mover = None
 
+    @staticmethod
+    def _auto_layer(cv, pt):
+        """Click on another layer's content: that layer becomes the active layer and moves right away.
+        A click within the content of the active layer (or its group) keeps it, like Pick does."""
+        d = cv.doc
+        act = d.layer()
+        if not is_background(d, act):
+            members = PickTool._members(d) or [act]
+            if act.link_set:  # linked layers move along, so they count as the active layer's content
+                members = members + [l for l in d.layers if l.link_set == act.link_set and l is not act]
+            box = QRectF()
+            for l in members:
+                if l.adjust is None:
+                    box = box.united(layer_bounds(l))
+            if box.contains(pt):
+                return
+        other = PickTool._layer_at(d, pt)
+        if other is not None and other is not act:
+            activate_layer(cv, other)
+
     def press(self, cv, pt, ev):
         what = "marquee" if ev.button() == RB and cv.doc.sel is not None else "layer"
+        if what == "layer" and ev.button() == LB:
+            self._auto_layer(cv, pt)
         self.mover = LayerMover(cv, pt, what)
 
     def move(self, cv, pt, ev):
@@ -196,18 +231,17 @@ class PickTool(Tool):
             for l in members:
                 if l.adjust is not None:
                     continue
-                b = ops.mask_bbox(ops.qimage_to_rgba(l.image)[..., 3] > 0)
+                b = layer_bounds(l)
                 if not b.isEmpty():
-                    r = r.united(QRectF(b))
+                    r = r.united(b)
             return r if not r.isEmpty() else None
         if self._vector(d):  # vector layer: the frame around the chosen objects
             from .. import vectorlayer as V
             sel = d.vsel
             r = V.bounds([d.layer().vector[i] for i in sel]) if sel else QRectF()
             return r if not r.isEmpty() else None
-        a = ops.qimage_to_rgba(d.layer().image)[..., 3] > 0
-        r = ops.mask_bbox(a)
-        return QRectF(r) if not r.isEmpty() else QRectF(d.rect())
+        r = layer_bounds(d.layer())
+        return r if not r.isEmpty() else QRectF(d.rect())
 
     def _poly(self, cv):
         layer = cv.doc.layer()
@@ -301,19 +335,17 @@ class PickTool(Tool):
         """Click outside the frame on another layer: that layer becomes the active layer
         (and can be dragged right away)."""
         d = cv.doc
-        if self._hit(cv, pt) is not None:
+        hit = self._hit(cv, pt)
+        # the background fills the whole canvas: only its handles keep it, not a click inside its frame
+        if hit is not None and not (hit[0] == "move" and is_background(d, d.layer())):
             return
         if self._vector(d) and self._obj_at(d, pt, 4 / cv.zoom) is not None:
             return
         other = self._layer_at(d, pt)
         if other is None or other is d.layer():
             return
-        d.active = d.layers.index(other)
-        if other.vector is not None:
-            d.vsel = []
         self._stale = True
-        d.structureChanged.emit()
-        cv.update()
+        activate_layer(cv, other)
 
     def press(self, cv, pt, ev):
         if ev.button() != LB:

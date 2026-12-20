@@ -259,6 +259,16 @@ def layer_source(layer):
     return QImage(layer.image), QTransform()
 
 
+def layer_bounds(layer):
+    """Bounding rect (QRectF, document coordinates) of a raster layer's content, including the parts of its
+    Pick/Move source that lie beyond the canvas. Empty when the layer has no visible pixels."""
+    src, T = layer_source(layer)
+    if T.isIdentity() and src.size() == layer.image.size():
+        return QRectF(ops.mask_bbox(ops.qimage_to_rgba(layer.image)[..., 3] > 0))
+    r = ops.mask_bbox(ops.qimage_to_rgba(src)[..., 3] > 0)
+    return T.mapRect(QRectF(r)) if not r.isEmpty() else QRectF()
+
+
 def set_transformed(layer, image: QImage, src: QImage, T: QTransform):
     """Give a layer the pixels made by transforming src with T, and remember where they came from."""
     layer.image = image

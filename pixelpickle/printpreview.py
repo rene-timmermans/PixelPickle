@@ -440,8 +440,10 @@ class PrintPreviewDialog(QDialog):
 
         self.setup = self._make_setup()
         self._load_job_settings()
-        saved = getattr(doc, "print_place", None)  # the placement of the previous time, for this image
-        if saved and saved[0] == (self.setup.paper_id, self.setup.landscape):
+        # the placement of the previous time, for this image; only while the paper and the image size are the
+        # same (after cropping or resizing the image is placed afresh)
+        saved = getattr(doc, "print_place", None)
+        if saved and saved[0] == (self.setup.paper_id, self.setup.landscape, self.image.size()):
             self.lock.setChecked(saved[2])
             self.place = clamp_rect(saved[1], self.setup.printable())
         else:
@@ -523,7 +525,8 @@ class PrintPreviewDialog(QDialog):
         else:
             self.borderless_box.setToolTip("")
         self._busy = False
-        self.doc.print_place = ((self.setup.paper_id, self.setup.landscape), QRectF(r), self.lock.isChecked())
+        self.doc.print_place = ((self.setup.paper_id, self.setup.landscape, self.image.size()), QRectF(r),
+                                self.lock.isChecked())
         self.view.update()
 
     def _fields_changed(self):

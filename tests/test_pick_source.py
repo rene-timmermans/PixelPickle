@@ -74,4 +74,17 @@ assert np.array_equal(ops.qimage_to_rgba(d.layer().image), before), "move tool b
 # undo still gives the earlier pixels
 d.undo()
 assert ops.qimage_to_rgba(d.layer().image)[100:, :, 3].max() == 0
+# paste a larger image as a new layer: nothing is cut off, the Pick frame covers the whole pasted image
+big_img = ops.rgba_to_qimage(np.dstack([rng.integers(0, 256, (300, 400, 3)), np.full((300, 400), 255)]))
+QApplication.clipboard().setImage(big_img)
+w.paste_new_layer(); app.processEvents()
+w.select_tool(pick); pick._stale = True; pick._handles(cv)
+box = pick._bbox(d)
+assert (box.x(), box.y(), box.width(), box.height()) == (-100, -90, 400, 300), box
+# move the pasted layer so its far corner comes into view: the pixels there are the pasted ones
+stroke(pick, (100, 60), (-100, -90))  # layer now starts at (-300, -240)
+got = ops.qimage_to_rgba(d.layer().image)
+want = ops.qimage_to_rgba(big_img)
+assert np.array_equal(got[:60, :100], want[240:300, 300:400]), "far corner of the pasted image"
+assert got[60:, :, 3].max() == 0 and got[:, 100:, 3].max() == 0
 print("pick/move keep pixels past the canvas edge ok")

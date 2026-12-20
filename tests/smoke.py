@@ -120,7 +120,9 @@ w.layer_properties(); doc.delete_layer()
 doc.add_layer(); a1 = doc.layer(); a1.link_set = 1; doc.add_layer(); a2 = doc.layer(); a2.link_set = 1
 from pixelpickle.document import new_image as ni
 a1.image = ni(doc.w, doc.h); a1.image.setPixelColor(5, 5, QColor(255, 0, 0))
-drag(T[0xd012], [P(100, 100), P(110, 100)])
+# grab the linked layer a1 while a2 is active: a2 stays active and both move together
+drag(T[0xd012], [P(5, 5), P(15, 5)])
+assert doc.layer() is a2, doc.layer().name
 assert a1.image.pixelColor(15, 5) == QColor(255, 0, 0), "linked layer does not move along"
 w.new_raster_layer()
 

@@ -173,6 +173,12 @@ Arabic (right to left). The language on first launch is English. Choose another 
 
 ## What's new
 
+**1.11.1** Paste a larger image as a new layer and all of it is kept: Pick shows the full box with every corner
+handle, also beyond the canvas, so you can scale and move it right away. Smart Photo Fix and One Step Photo Fix
+compute many times faster, also with Preview on image. The print preview picks up the current size after cropping
+or resizing. Click an object with Move and its layer becomes active right away, just like with Pick; this also
+works from the background layer.
+
 **1.11.0** Faster, leaner work with layers. Undo keeps only what changed in each step, so even large photos
 with many layers stay light, and the history keeps to a fixed memory limit. Layers are only computed where they
 have content, so blend modes such as Hue, Color and Luminosity, masks and layer groups refresh many times faster.

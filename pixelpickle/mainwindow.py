@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QDialog
 from . import dialogs, fileio
 from . import imageops as ops
 from .canvas import Canvas
-from .document import BG_NAMES, Document, Layer, new_image, paint_layer, raster_name
+from .document import BG_NAMES, Document, Layer, new_image, paint_layer, raster_name, set_transformed
 from .i18n import tr
 from .paths import frozen, native, pictures_dir, same_file
 from .materials import MaterialsPalette
@@ -1113,8 +1113,8 @@ class MainWindow(QMainWindow):
         for name, img in images:
             img = img.convertToFormat(ops.FMT)
             x, y = round(c.x() - img.width() / 2), round(c.y() - img.height() / 2)
-            layer_img, _ = self._centered_layer(d, img, (x, y))
-            d.add_layer(Layer(name or d.next_raster_name(), layer_img), label="Laag invoegen door slepen")
+            layer, _ = self._pasted_layer(d, img, (x, y), name)
+            d.add_layer(layer, label="Laag invoegen door slepen")
         for sw in self.mdi.subWindowList():
             if sw.canvas is cv:
                 self.mdi.setActiveSubWindow(sw)
@@ -1618,20 +1618,28 @@ class MainWindow(QMainWindow):
         p.end()
         return layer_img, QRect(x, y, img.width(), img.height())
 
+    def _pasted_layer(self, d, img, pos=None, name=None):
+        """A new raster layer with img on it (centered, or at pos). The whole image is kept as the layer's
+        source, so parts that stick out beyond the canvas stay available to Pick and Move."""
+        layer_img, r = self._centered_layer(d, img, pos)
+        layer = Layer(name or d.next_raster_name(), layer_img)
+        set_transformed(layer, layer_img, QImage(img), QTransform.fromTranslate(r.x(), r.y()))
+        return layer, r
+
     def paste_new_layer(self):
         img, d = self._clip_image(), self.doc()
         if img is None or d is None:
             return
-        layer_img, _ = self._centered_layer(d, img)
-        d.add_layer(Layer(d.next_raster_name(), layer_img), label="Plakken als nieuwe laag")
+        layer, _ = self._pasted_layer(d, img)
+        d.add_layer(layer, label="Plakken als nieuwe laag")
 
     def paste_new_selection(self):
         img, d = self._clip_image(), self.doc()
         if img is None or d is None:
             return
-        layer_img, r = self._centered_layer(d, img)
-        d.add_layer(Layer(d.next_raster_name(), layer_img), label="Plakken als nieuwe selectie")
-        a = ops.qimage_to_rgba(layer_img)[..., 3]
+        layer, r = self._pasted_layer(d, img)
+        d.add_layer(layer, label="Plakken als nieuwe selectie")
+        a = ops.qimage_to_rgba(layer.image)[..., 3]
         d.set_selection(ops.mask_to_qimage(a))
         self.select_tool(self.tools[0xd021])
 
@@ -1645,9 +1653,9 @@ class MainWindow(QMainWindow):
         bg = np.array([self.bg.red(), self.bg.green(), self.bg.blue()], np.int16)
         same = np.abs(a[..., :3].astype(np.int16) - bg).max(axis=2) <= 2
         a[same, 3] = 0
-        layer_img, r = self._centered_layer(d, ops.rgba_to_qimage(a))
-        d.add_layer(Layer(d.next_raster_name(), layer_img), label="Plakken als transparante selectie")
-        d.set_selection(ops.mask_to_qimage(ops.qimage_to_rgba(layer_img)[..., 3]))
+        layer, r = self._pasted_layer(d, ops.rgba_to_qimage(a))
+        d.add_layer(layer, label="Plakken als transparante selectie")
+        d.set_selection(ops.mask_to_qimage(ops.qimage_to_rgba(layer.image)[..., 3]))
         self.select_tool(self.tools[0xd021])
 
     def paste_vector_selection(self):
