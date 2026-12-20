@@ -10,7 +10,7 @@ os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
 os.environ["XDG_DATA_HOME"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, QSize, QSizeF, Qt, QTimer  # noqa: E402
-from PySide6.QtGui import QColor, QImage, QMouseEvent, QPageSize, QPainter  # noqa: E402
+from PySide6.QtGui import QColor, QImage, QMouseEvent, QPageSize, QPainter, QPalette  # noqa: E402
 from PySide6.QtPrintSupport import QPrinter  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog  # noqa: E402
 
@@ -197,6 +197,31 @@ assert near(dlg.place.width(), 80, 0.3) and near(dlg.place.height(), h0), dlg.pl
 drag(v, v.to_widget(QPointF(100, 100)), v.to_widget(QPointF(900, 900)))
 assert sheet.contains(dlg.place), "dragging never takes the image off the paper"
 print("8 Dragging and handles on the sheet")
+
+# rulers: a tick per cm, a number every 5 cm; the image edges light up on them only while dragging
+ticks = v.ruler_ticks(210)
+assert len(ticks) == 22 and [t[2] for t in ticks if t[2]] == ["0 cm", "5", "10", "15", "20"], ticks
+assert [t[1] for t in ticks[:11]] == [12, 4, 4, 4, 4, 8, 4, 4, 4, 4, 12]
+dlg.lock.setChecked(False)
+dlg.set_place(QRectF(60, 80, 80, 80))
+k, o = v._scale(), v._origin()
+accent = v.palette().color(QPalette.ColorRole.Highlight)
+probe = QPointF(o.x() + 60 * k, o.y() - v.RULER_GAP - 1)  # left image edge on the top ruler
+
+
+def accent_at(img):
+    c = img.pixelColor(round(probe.x() * img.devicePixelRatio()), round(probe.y() * img.devicePixelRatio()))
+    return abs(c.red() - accent.red()) + abs(c.green() - accent.green()) + abs(c.blue() - accent.blue()) < 40
+
+
+assert not accent_at(v.grab().toImage()), "no accent line without dragging"
+c0 = v.to_widget(dlg.place.center())
+v.mousePressEvent(mouse(QEvent.Type.MouseButtonPress, c0))
+v.mouseMoveEvent(mouse(QEvent.Type.MouseMove, c0, Qt.KeyboardModifier.ShiftModifier))
+assert accent_at(v.grab().toImage()), "accent line on the ruler while dragging"
+v.mouseReleaseEvent(mouse(QEvent.Type.MouseButtonRelease, c0))
+assert v.drag is None and not accent_at(v.grab().toImage())
+print("8b Centimeter rulers, with the image edges marked while dragging")
 
 # other paper and orientation: paper-filling stays paper-filling, otherwise the size stays
 dlg.lock.setChecked(False)

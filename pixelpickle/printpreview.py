@@ -6,7 +6,7 @@ The image always stays within the printable area of the printer (or the whole sh
 borderless), so nothing on the sheet is cut off and the print matches the preview exactly: both are drawn
 by render_page() from the same rectangle in millimeters."""
 from PySide6.QtCore import QMarginsF, QPointF, QRectF, QSettings, QSizeF, Qt, Signal
-from PySide6.QtGui import QColor, QPageLayout, QPageSize, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QPageLayout, QPageSize, QPainter, QPainterPath, QPalette, QPen
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout,
                                QLabel, QMessageBox, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
@@ -200,7 +200,8 @@ class PageView(QWidget):
     """The sheet with the image: drag the image to move it, drag the handles to resize it."""
     changed = Signal()
     HS = 5  # handle size, as with the Pick tool
-    PAD = 24
+    PAD = 36  # room around the sheet, also for the rulers above and to the left of it
+    RULER_GAP = 3  # between the sheet and the ruler ticks
 
     def __init__(self, dlg):
         super().__init__()
@@ -272,7 +273,9 @@ class PageView(QWidget):
             self.dlg.set_place(drag_handle(r0, hit, pt, self.dlg.keep(), self.dlg.aspect, area))
 
     def mouseReleaseEvent(self, e):
-        self.drag = None
+        if self.drag is not None:
+            self.drag = None
+            self.update()  # the accent lines on the rulers go away
 
     def keyPressEvent(self, e):
         """Arrow keys move the image by 1 mm, with Shift by 10 mm."""
@@ -313,6 +316,7 @@ class PageView(QWidget):
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRect(QRectF(self.to_widget(pa.topLeft()), self.to_widget(pa.bottomRight())))
         p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        self._paint_rulers(p, sheet)
         path = QPainterPath()
         r = self.dlg.place
         path.addRect(QRectF(self.to_widget(r.topLeft()), self.to_widget(r.bottomRight())))
@@ -323,6 +327,62 @@ class PageView(QWidget):
             w = self.to_widget(q)
             p.drawRect(QRectF(w.x() - self.HS / 2 - 1, w.y() - self.HS / 2 - 1, self.HS + 2, self.HS + 2))
         p.end()
+
+    def ruler_ticks(self, length_mm):
+        """(mm, tick length in px, label or None) along one sheet edge: a tick per cm, longer every 5 cm with
+        its number, longest every 10 cm. Zero is labeled "0 cm"."""
+        out = []
+        for mm in range(0, int(length_mm) + 1, 10):
+            if mm % 100 == 0:
+                ln = 12
+            elif mm % 50 == 0:
+                ln = 8
+            else:
+                ln = 4
+            label = ("0 cm" if mm == 0 else str(mm // 10)) if mm % 50 == 0 else None
+            out.append((mm, ln, label))
+        return out
+
+    def _paint_rulers(self, p, sheet):
+        """Centimeter rulers above and to the left of the sheet. While the image is dragged or resized, its
+        edges light up on the rulers in the accent color, so you see where it ends up."""
+        k, paper, gap = self._scale(), self.dlg.setup.paper, self.RULER_GAP
+        col = self.palette().color(QPalette.ColorRole.WindowText)
+        col.setAlpha(170)
+        font = QFont(self.font())
+        font.setPointSizeF(max(6.0, font.pointSizeF() * 0.75))
+        p.setFont(font)
+        fm = p.fontMetrics()
+        p.setPen(QPen(col, 1))
+        top, left = sheet.top() - gap, sheet.left() - gap
+        for mm, ln, label in self.ruler_ticks(paper.width()):
+            x = round(sheet.left() + mm * k)
+            p.drawLine(QPointF(x, top - ln), QPointF(x, top))
+            if label:
+                w = fm.horizontalAdvance(label)
+                p.drawText(QPointF(x if mm == 0 else x - w / 2, top - ln - 3), label)
+        for mm, ln, label in self.ruler_ticks(paper.height()):
+            y = round(sheet.top() + mm * k)
+            p.drawLine(QPointF(left - ln, y), QPointF(left, y))
+            if label and mm:
+                w = fm.horizontalAdvance(label)
+                p.drawText(QPointF(left - ln - 3 - w, y + fm.capHeight() / 2), label)
+        if self.drag is None:
+            return
+        # the image edges on both rulers, with a faint band in between
+        accent = self.palette().color(QPalette.ColorRole.Highlight)
+        band = QColor(accent)
+        band.setAlpha(60)
+        r = self.dlg.place
+        x0, x1 = sheet.left() + r.left() * k, sheet.left() + r.right() * k
+        y0, y1 = sheet.top() + r.top() * k, sheet.top() + r.bottom() * k
+        p.fillRect(QRectF(x0, top - 12, x1 - x0, 12), band)
+        p.fillRect(QRectF(left - 12, y0, 12, y1 - y0), band)
+        p.setPen(QPen(accent, 2))
+        for x in (x0, x1):
+            p.drawLine(QPointF(x, top - 14), QPointF(x, top))
+        for y in (y0, y1):
+            p.drawLine(QPointF(left - 14, y), QPointF(left, y))
 
 
 # ---------------------------------------------------------------- the window

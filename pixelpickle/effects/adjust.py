@@ -156,16 +156,22 @@ def _vmean(x, r):
     return (c[hi] - c[lo]) / (hi - lo).reshape((-1,) + (1,) * (x.ndim - 1)).astype(np.float32)
 
 
-def _wide_blur(y, radius):
-    """blur() for a large radius on a 2D array: computed on a copy reduced by k (block means), then
-    scaled back up bilinearly. The result is smooth anyway, so this looks the same and is much faster."""
-    k = int(radius // 8)
-    h, w = y.shape
-    if k < 2 or h < 4 * k or w < 4 * k:
-        return blur(y, radius)
+def _shrink(x, k):
+    """Block means of k x k pixels (2D or 3D float array); the remainder at the edges is dropped."""
+    h, w = x.shape[:2]
     hs, ws = h // k, w // k
-    small = y[:hs * k, :ws * k].reshape(hs, k, ws, k).mean(axis=(1, 3), dtype=np.float32)
-    small = blur(small, radius / k)
+    out = np.zeros((hs, ws) + x.shape[2:], np.float32)
+    for dy in range(k):  # sum of k * k strided views: much faster than mean over a reshaped view
+        for dx in range(k):
+            out += x[dy:hs * k:k, dx:ws * k:k]
+    out *= np.float32(1 / (k * k))
+    return out
+
+
+def _grow(small, k, h, w):
+    """Scale block means made by _shrink back up to h x w, bilinearly between the block centers."""
+    hs, ws = small.shape[:2]
+    extra = (None,) * (small.ndim - 2)
 
     def axis_weights(n, m):  # sample positions of n output pixels in m block centers
         pos = np.clip((np.arange(n, dtype=np.float32) + 0.5) / k - 0.5, 0, m - 1)
@@ -174,11 +180,22 @@ def _wide_blur(y, radius):
 
     r0, fr = axis_weights(h, hs)
     c0, fc = axis_weights(w, ws)
-    rows = small[r0] * (1 - fr)[:, None] + small[r0 + 1] * fr[:, None]  # (h, ws)
+    fr, fc = fr[(slice(None), None) + extra], fc[(None, slice(None)) + extra]
+    rows = small[r0] * (1 - fr) + small[r0 + 1] * fr  # (h, ws, ...)
     out = np.take(rows, c0, axis=1)
-    out *= (1 - fc)[None]
-    out += np.take(rows, c0 + 1, axis=1) * fc[None]
+    out *= 1 - fc
+    out += np.take(rows, c0 + 1, axis=1) * fc
     return out
+
+
+def _wide_blur(y, radius):
+    """blur() for a large radius on a 2D array: computed on a copy reduced by k (block means), then
+    scaled back up bilinearly. The result is smooth anyway, so this looks the same and is much faster."""
+    k = int(radius // 8)
+    h, w = y.shape
+    if k < 2 or h < 4 * k or w < 4 * k:
+        return blur(y, radius)
+    return _grow(blur(_shrink(y, k), radius / k), k, h, w)
 
 
 def _tone(rgb, shadows, highlights, base_r):
@@ -296,8 +313,17 @@ def _denoise(rgb, ctx, strength, detail):
     s = strength / 100
     yf = _guided(y, _px(2, ctx), (4 + 22 * s) ** 2)
     yf = yf + (y - yf) * (detail / 100) * 0.6
-    chf = _guided(ch + 128, _px(1 + 3 * s, ctx), (6 + 30 * s) ** 2) - 128
-    chf = blur(chf, _px(1 + 2 * s, ctx, 0))
+    r_ch, r_soft = _px(1 + 3 * s, ctx), _px(1 + 2 * s, ctx, 0)
+    h, w = y.shape
+    if min(h, w) >= 64:
+        # color noise lives in coarse detail: filter it at half resolution (a quarter of the work) and
+        # scale it back up; the eye does not see color detail that fine
+        small = _guided(_shrink(ch, 2) + 128, max(1, round(r_ch / 2)), (6 + 30 * s) ** 2) - 128
+        small = blur(small, r_soft / 2)
+        chf = _grow(small, 2, h, w)
+    else:
+        chf = _guided(ch + 128, r_ch, (6 + 30 * s) ** 2) - 128
+        chf = blur(chf, r_soft)
     return yf[..., None] + chf
 
 

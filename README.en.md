@@ -93,7 +93,8 @@ without having to search.
 - PNG optimisation, image maps (HTML) and screen capture.
 - Printing through a what-you-see-is-what-you-get print view: drag and resize the image on the paper (A3 to Legal,
   portrait or landscape), type position and size in mm or fill the paper; unlock the aspect ratio to set
-  width and height independently. Borderless printing on printers that support it, or save as PDF.
+  width and height independently. Centimeter rulers show where the image ends up while you drag. Borderless
+  printing on printers that support it, or save as PDF.
 - Batch processing (conversion and resizing) and batch renaming.
 - Undo and redo, with every step in the History palette (click a step to go straight to it);
   revert to the previous version.
@@ -172,6 +173,11 @@ Arabic (right to left). The language on first launch is English. Choose another 
 **File > Preferences > General Program Preferences**; the user manual is available in every language.
 
 ## What's new
+
+**1.12.0** The print preview has centimeter rulers above and to the left of the sheet. While you drag or resize,
+the edges of the image light up on them in the accent color, so you see right away where it ends up. Digital
+Camera Noise Removal and One Step Noise Removal compute almost three times as fast, and blurring is a quarter
+faster in every effect and brush that uses it.
 
 **1.11.1** Paste a larger image as a new layer and all of it is kept: Pick shows the full box with every corner
 handle, also beyond the canvas, so you can scale and move it right away. Smart Photo Fix and One Step Photo Fix

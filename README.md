@@ -94,8 +94,8 @@ niet hoeft te zoeken.
 - PNG-optimalisatie, afbeelding met hyperlinks (HTML) en schermopname.
 - Afdrukken in een venster waarin je ziet wat je krijgt: versleep en vergroot de afbeelding op het papier (A3 tot
   Legal, staand of liggend), typ positie en afmeting in mm of maak hem papiervullend; ontgrendel de
-  verhouding om breedte en hoogte los in te stellen. Randloos afdrukken op printers die het kunnen, of
-  opslaan als PDF.
+  verhouding om breedte en hoogte los in te stellen. Linialen in centimeters tonen tijdens het slepen
+  waar de afbeelding uitkomt. Randloos afdrukken op printers die het kunnen, of opslaan als PDF.
 - Batchverwerking (omzetten en verkleinen) en namen in batch wijzigen.
 - Ongedaan maken en opnieuw, met alle stappen in het palet Geschiedenis (klik op een stap en je bent er
   meteen); naar de vorige versie terug.
@@ -174,6 +174,11 @@ Arabisch (van rechts naar links). Bij de eerste start is de taal Engels. Kies ee
 **File > Preferences > General Program Preferences**; de gebruikershandleiding is er in elke taal.
 
 ## Wat er nieuw is
+
+**1.12.0** De afdrukweergave heeft linialen in centimeters boven en links van het vel. Tijdens het slepen en
+schalen lichten de randen van de afbeelding daarop op in de accentkleur, zodat je direct ziet waar ze uitkomt.
+Grofkorreligheid van digitale camera verwijderen en Eénstaps-grofkorreligheid verwijderen rekenen bijna drie keer
+zo snel, en vervagen gaat in alle effecten en penselen die het gebruiken een kwart sneller.
 
 **1.11.1** Plak een grotere afbeelding als nieuwe laag en ze blijft helemaal bewaard: Selecteren toont het
 volledige kader met alle hoekgrepen, ook buiten het doek, zodat je meteen kunt schalen en verschuiven. Slimme

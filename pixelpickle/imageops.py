@@ -125,8 +125,8 @@ def region_mask(rgba, x, y, tol, contiguous=True) -> np.ndarray:
     return connected(sim, x, y) if contiguous else sim
 
 
-def box_blur(a: np.ndarray, radius: int, passes: int = 3) -> np.ndarray:
-    """Fast approximation of gaussian blur (2D or 3D float array)."""
+def _box_blur_take(a: np.ndarray, radius: int, passes: int = 3) -> np.ndarray:
+    """box_blur via index arrays; also works when the window is wider than the image."""
     if radius < 1:
         return a
     out = a.astype(np.float32)
@@ -144,6 +144,46 @@ def box_blur(a: np.ndarray, radius: int, passes: int = 3) -> np.ndarray:
             shape = [1] * out.ndim
             shape[axis] = n
             out = (np.take(c, hi, axis=axis) - np.take(c, lo, axis=axis)) / cnt.reshape(shape)
+    return out
+
+
+def _box_axis(x: np.ndarray, r: int, axis: int):
+    """One box pass of radius r along axis 0 or 1, the window shrinking at the edges (average of what is
+    inside). Uses a running sum and plain slices only. None when the axis is too short."""
+    n = x.shape[axis]
+    if n <= 2 * r + 1:
+        return None
+
+    def sl(a, b):
+        return (slice(None),) * axis + (slice(a, b),)
+    shape = list(x.shape)
+    shape[axis] = n + 1
+    c = np.empty(shape, np.float32)
+    c[sl(0, 1)] = 0
+    np.cumsum(x, axis=axis, dtype=np.float32, out=c[sl(1, n + 1)])
+    out = np.empty_like(x, dtype=np.float32)
+    mid = out[sl(r, n - r)]
+    np.subtract(c[sl(2 * r + 1, n + 1)], c[sl(0, n - 2 * r)], out=mid)
+    mid *= np.float32(1 / (2 * r + 1))
+    for i in range(r):  # the edges: fewer pixels in the window
+        out[sl(i, i + 1)] = (c[sl(i + r + 1, i + r + 2)] - c[sl(0, 1)]) / np.float32(i + r + 1)
+        j = n - 1 - i
+        out[sl(j, j + 1)] = (c[sl(n, n + 1)] - c[sl(j - r, j - r + 1)]) / np.float32(n - j + r)
+    return out
+
+
+def box_blur(a: np.ndarray, radius: int, passes: int = 3) -> np.ndarray:
+    """Fast approximation of gaussian blur (2D or 3D float array)."""
+    radius = int(radius)
+    if radius < 1:
+        return a
+    out = a.astype(np.float32)
+    for _ in range(passes):
+        for axis in (0, 1):
+            res = _box_axis(out, radius, axis)
+            if res is None:  # image narrower than the window
+                return _box_blur_take(a, radius, passes)
+            out = res
     return out
 
 
