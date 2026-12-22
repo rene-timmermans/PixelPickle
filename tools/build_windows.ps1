@@ -47,7 +47,8 @@ if (Test-Path dist\PixelPickle) { Remove-Item -Recurse -Force dist\PixelPickle }
 if ($LASTEXITCODE) { throw "PyInstaller failed" }
 Copy-Item LICENSE dist\PixelPickle\LICENSE.txt
 # licenses of the HEIC codec (libheif, libde265, x265), which are bundled in pillow-heif
-$HeifLicenses = Get-ChildItem "$Venv\Lib\site-packages\pillow_heif-*.dist-info" -Recurse -File -Filter "LICENSE*"
+$HeifInfo = Get-ChildItem "$Venv\Lib\site-packages" -Directory -Filter "pillow_heif-*.dist-info"
+$HeifLicenses = $HeifInfo | Get-ChildItem -Recurse -File -Filter "LICENSE*"
 if (-not $HeifLicenses) { throw "pillow-heif licenses not found" }
 New-Item -ItemType Directory -Force dist\PixelPickle\licenses\pillow-heif | Out-Null
 $HeifLicenses | Copy-Item -Destination dist\PixelPickle\licenses\pillow-heif

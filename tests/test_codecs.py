@@ -56,6 +56,16 @@ assert "WebP (*.webp);;HEIC (*.heic *.heif);;AVIF (*.avif);;GIF" in fileio.save_
 assert [e for _, e in dialogs.BatchDialog(w).formats][2:6] == [".webp", ".heic", ".avif", ".tif"]
 fileio.QImageReader, fileio.QImageWriter, fileio._pillow_has = real
 print("3 Full codec: in the save list and in batch processing")
+if b"heic" in [bytes(f) for f in fileio.QImageWriter.supportedImageFormats()]:  # a codec that writes the wrong size
+    from PySide6.QtCore import QSize  # noqa: E402
+    Reader = fileio.QImageReader
+    fileio.QImageReader = lambda *a: type("R", (), {"size": lambda self: QSize(48, 64)})()
+    try:
+        fileio._save_with_qt(ops.qimage_to_rgba(picture().flattened()), os.path.join(tmp, "klein"), ".heic", 90)
+        raise AssertionError("wrong size not noticed")
+    except OSError:
+        print("  Wrong size from the codec is reported")
+    fileio.QImageReader = Reader
 
 # real files, for every codec and backend present here
 Image.init()  # load every Pillow plugin before keeping the list

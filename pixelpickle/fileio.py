@@ -130,6 +130,10 @@ def _save_with_qt(arr, path, ext, quality, icc=None):
         img.setColorSpace(QColorSpace.fromIccProfile(icc))
     if not writer.write(img):
         raise OSError(writer.errorString())
+    # some versions of libheif garble images with a side below 64 pixels: report that instead of keeping the file
+    size = QImageReader(path, ext[1:].encode()).size()
+    if size.isValid() and size != img.size():
+        raise OSError(tr("Het opgeslagen bestand kon niet worden gecontroleerd."))
 
 
 def load(path: str) -> Document:

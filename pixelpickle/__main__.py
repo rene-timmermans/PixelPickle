@@ -52,9 +52,9 @@ def _selftest_codecs():
         for name, exts in fileio.codec_write_formats():
             path = os.path.join(folder, "test" + exts[0])
             try:
-                fileio.save(Document(64, 48), path)
+                fileio.save(Document(128, 96), path)
                 back = fileio.load(path)
-                good = (back.w, back.h) == (64, 48)
+                good = (back.w, back.h) == (128, 96)
             except fileio.FileError as e:
                 print(name, e)
                 good = False
