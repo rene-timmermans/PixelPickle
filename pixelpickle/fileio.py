@@ -11,6 +11,7 @@ from PySide6.QtGui import QImage, QImageReader, QPainter
 
 from . import imageops as ops
 from .document import BLEND_MODES, Document, Layer, new_image, ranges_active
+from .i18n import tr
 
 OPEN_FILTER = ("Alle afbeeldingen (*.ora *.png *.jpg *.jpeg *.jpe *.bmp *.gif *.tif *.tiff *.webp "
                "*.tga *.pcx *.ico *.psd *.ppm *.pgm *.pbm *.xpm *.jp2 *.dds *.pspimage *.psp *.pspframe "
@@ -26,10 +27,10 @@ QT_PLUGIN_EXT = ("heic", "heif")
 
 
 def open_filter() -> str:
-    """OPEN_FILTER, with the plugin formats this system can read added to the first entry."""
+    """OPEN_FILTER in the chosen language, with the plugin formats this system can read added to the first entry."""
     supported = {bytes(f).decode() for f in QImageReader.supportedImageFormats()}
     extra = "".join(f" *.{ext}" for ext in QT_PLUGIN_EXT if ext in supported)
-    return OPEN_FILTER.replace(")", extra + ")", 1)
+    return tr(OPEN_FILTER).replace(")", extra + ")", 1)
 
 
 class FileError(Exception):

@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 
 from .document import apply_region
 from . import imageops as ops
+from .i18n import tr
 
 
 def exec_live(dlg, main):
@@ -1034,7 +1035,6 @@ class GifExportDialog(QDialog):
         p.end()
         self.preview.setPixmap(pm)
         n = len(q.getcolors(256) or [])
-        from .i18n import tr
         self.info.setText(tr("Kleuren gebruikt: {}").format(n) + (tr("\nmet transparantie") if "transparency" in q.info else ""))
 
 
@@ -1270,7 +1270,6 @@ class PreferencesDialog(QDialog):
 
     def _font_state(self):
         from . import corefonts
-        from .i18n import tr
         if corefonts.installed():
             self.font_state.setText(tr("De Microsoft-kernlettertypen zijn geïnstalleerd."))
             self.font_btn.setEnabled(False)
@@ -1284,7 +1283,6 @@ class PreferencesDialog(QDialog):
 
     def _install_fonts(self):
         from . import corefonts
-        from .i18n import tr
         self.font_btn.setEnabled(False)
         self.font_bar.show()
         self.font_bar.setValue(0)
@@ -1297,7 +1295,6 @@ class PreferencesDialog(QDialog):
 
     def _font_poll(self):
         from . import corefonts
-        from .i18n import tr
         inst = self.installer
         self.font_bar.setValue(inst.step)
         if not inst.done:
@@ -1382,7 +1379,6 @@ class AboutDialog(QDialog):
         from PySide6.QtCore import qVersion
         from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout
         from . import __version__
-        from .i18n import tr
         self.setWindowTitle("Over PixelPickle")
         v = QVBoxLayout(self)
         top = QHBoxLayout()
@@ -1573,7 +1569,6 @@ class Magnifier(QWidget):
         self.update()
 
     def main_title(self):
-        from .i18n import tr
         return tr("Vergrootglas")
 
     def paintEvent(self, e):
@@ -1976,7 +1971,7 @@ class BatchDialog(QDialog):
         self.maxsize = _spin(0, 20000, 0, " px")
         self.outdir = QLineEdit()
         self.outdir.setProperty("pp_notr", True)
-        self.outdir.setPlaceholderText("Zelfde map als het origineel")
+        self.outdir.setPlaceholderText(tr("Zelfde map als het origineel"))
         browse = QPushButton("Bladeren...")
         browse.clicked.connect(self._browse)
         orow = QHBoxLayout()
@@ -1997,12 +1992,12 @@ class BatchDialog(QDialog):
     def _add(self):
         from PySide6.QtWidgets import QFileDialog
         from . import fileio
-        paths, _ = QFileDialog.getOpenFileNames(self, "Bestanden toevoegen", "", fileio.open_filter())
+        paths, _ = QFileDialog.getOpenFileNames(self, tr("Bestanden toevoegen"), "", fileio.open_filter())
         self.list.addItems(paths)
 
     def _browse(self):
         from PySide6.QtWidgets import QFileDialog
-        d = QFileDialog.getExistingDirectory(self, "Map kiezen", self.outdir.text())
+        d = QFileDialog.getExistingDirectory(self, tr("Map kiezen"), self.outdir.text())
         if d:
             self.outdir.setText(d)
 
@@ -2059,7 +2054,7 @@ class BatchRenameDialog(QDialog):
 
     def _add(self):
         from PySide6.QtWidgets import QFileDialog
-        paths, _ = QFileDialog.getOpenFileNames(self, "Bestanden toevoegen", "")
+        paths, _ = QFileDialog.getOpenFileNames(self, tr("Bestanden toevoegen"), "")
         self.files += [p for p in paths if p not in self.files]
         self._preview()
 
@@ -2111,7 +2106,7 @@ class FileLocationsDialog(QDialog):
 
     def _browse(self, ed):
         from PySide6.QtWidgets import QFileDialog
-        d = QFileDialog.getExistingDirectory(self, "Map kiezen", ed.text())
+        d = QFileDialog.getExistingDirectory(self, tr("Map kiezen"), ed.text())
         if d:
             ed.setText(d)
 

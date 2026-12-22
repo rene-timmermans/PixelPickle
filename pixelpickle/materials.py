@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QDialogButtonBo
 from . import icons
 from . import imageops as ops
 from . import material as M
+from .i18n import tr
 
 BASIC = [
     "#ff0000", "#800000", "#a00000", "#c00000", "#ff4040", "#ff8080", "#000000",
@@ -343,7 +344,6 @@ class MaterialDialog(QDialog):
         self.plist.setResizeMode(QListWidget.ResizeMode.Adjust)
         self.plist.setMovement(QListWidget.Movement.Static)
         self.plist.setWordWrap(True)
-        from .i18n import tr
         for name in M.PATTERNS:
             self._add_pattern(name, M.pattern_image(name), tr(name))
         for name, _ in M.psp_patterns():
@@ -386,8 +386,8 @@ class MaterialDialog(QDialog):
         return it
 
     def _pat_from_file(self):
-        fn, _ = QFileDialog.getOpenFileName(self, "Patroon laden", "",
-                                            "Afbeeldingen (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp)")
+        fn, _ = QFileDialog.getOpenFileName(self, tr("Patroon laden"), "",
+                                            tr("Afbeeldingen") + " (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp)")
         if not fn:
             return
         img = QImage(fn)
@@ -501,7 +501,6 @@ def delete_user_gradient(name):
 
 
 def _free_name(base=None):
-    from .i18n import tr
     base = base or tr("Eigen verloop")
     if base not in M.USER_GRADIENTS:
         return base

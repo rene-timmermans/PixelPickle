@@ -174,6 +174,9 @@ Arabic (right to left). The language on first launch is English. Choose another 
 
 ## What's new
 
+**1.12.2** The windows for opening, saving and exporting files now show their title and file types in the chosen
+language. The same goes for choosing a folder and for Batch Process.
+
 **1.12.1** Open and Batch Process now show HEIC and HEIF photos by default under All images, and you can drag them
 onto the window as well. This works on systems that can read HEIC.
 

@@ -1050,7 +1050,7 @@ class MainWindow(QMainWindow):
 
     def file_open(self):
         start = self.settings.value("lastdir", pictures_dir())
-        paths, _ = QFileDialog.getOpenFileNames(self, "Openen", start, fileio.open_filter())
+        paths, _ = QFileDialog.getOpenFileNames(self, tr("Openen"), start, fileio.open_filter())
         for p in paths:
             self.open_path(p)
 
@@ -1486,8 +1486,8 @@ class MainWindow(QMainWindow):
             base = os.path.splitext(path)[0] if path else os.path.join(
                 self.settings.value("lastdir", pictures_dir()), doc.untitled)
             default_ext = self.settings.value("layered_ext", ".ora") if len(doc.layers) > 1 else ".png"
-            path, flt = QFileDialog.getSaveFileName(self, "Opslaan als", base + default_ext, fileio.SAVE_FILTER,
-                                                    "OpenRaster met lagen (*.ora)" if default_ext == ".ora" else "PNG (*.png)")
+            path, flt = QFileDialog.getSaveFileName(self, tr("Opslaan als"), base + default_ext, tr(fileio.SAVE_FILTER),
+                                                    tr("OpenRaster met lagen (*.ora)") if default_ext == ".ora" else "PNG (*.png)")
             if not path:
                 return False
             if not os.path.splitext(path)[1]:
@@ -1531,7 +1531,7 @@ class MainWindow(QMainWindow):
     def _export_path(self, doc, ext, title):
         base = os.path.splitext(doc.path)[0] if doc.path else os.path.join(
             self.settings.value("lastdir", pictures_dir()), doc.untitled)
-        path, _ = QFileDialog.getSaveFileName(self, title, base + ext, f"{ext[1:].upper()} (*{ext})")
+        path, _ = QFileDialog.getSaveFileName(self, tr(title), base + ext, f"{ext[1:].upper()} (*{ext})")
         if path and not path.lower().endswith(ext):
             path += ext
         return path
@@ -1804,8 +1804,8 @@ class MainWindow(QMainWindow):
             sw.canvas.update()
 
     def load_mask(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Masker laden vanaf schijf", self.settings.value("lastdir", ""),
-                                              "Afbeeldingen (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp *.gif)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Masker laden vanaf schijf"), self.settings.value("lastdir", ""),
+                                              tr("Afbeeldingen") + " (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp *.gif)")
         if not path:
             return
         d = self.doc()

@@ -175,6 +175,9 @@ Arabisch (van rechts naar links). Bij de eerste start is de taal Engels. Kies ee
 
 ## Wat er nieuw is
 
+**1.12.2** De vensters om bestanden te openen, op te slaan en te exporteren tonen hun titel en bestandstypen nu in de
+gekozen taal. Dat geldt ook voor het kiezen van een map en voor Batchverwerking.
+
 **1.12.1** Openen en Batchverwerking tonen HEIC- en HEIF-foto's nu standaard onder Alle afbeeldingen, en je kunt ze
 ook naar het venster slepen. Dit werkt op systemen die HEIC kunnen lezen.
 
