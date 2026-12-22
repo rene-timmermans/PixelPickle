@@ -2180,5 +2180,7 @@
  "Envelop": "Busta",
  "Papiersoort en kwaliteit kiezen bij het afdrukken": "Scegli il tipo di carta e la qualità al momento della stampa",
  "Via Printereigenschappen in het Windows-afdrukvenster kies je de papiersoort en kwaliteitsstand.": "Nella finestra di stampa di Windows, apri le proprietà della stampante per scegliere la carta e la qualità.",
- "Kies de gewenste printer in de afdrukweergave.": "Seleziona la stampante desiderata nell’anteprima."
+ "Kies de gewenste printer in de afdrukweergave.": "Seleziona la stampante desiderata nell’anteprima.",
+ "Dit systeem kan nog geen {}-bestanden openen. Installeer {} en start PixelPickle opnieuw.": "Questo sistema non può ancora aprire i file {}. Installa {} e riavvia PixelPickle.",
+ "Dit systeem heeft geen ondersteuning voor {}-bestanden.": "Questo sistema non supporta i file {}."
 }

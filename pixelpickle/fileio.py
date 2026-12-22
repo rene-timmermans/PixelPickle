@@ -1,6 +1,7 @@
 """Open and save: common formats via Pillow, layers via OpenRaster (.ora)."""
 import io
 import os
+import platform
 import zipfile
 import xml.etree.ElementTree as ET
 
@@ -59,6 +60,32 @@ def codec_write_formats():
 def writable(ext: str) -> bool:
     """Whether Save can write a file with this extension back in its own format."""
     return ext in WRITABLE or any(ext in exts for _, exts in codec_write_formats())
+
+
+def _codec_packages(ext: str) -> str:
+    """The packages that add support for this codec format on this Linux distribution; empty when unknown."""
+    if os.path.abspath(__file__).startswith("/opt/pixelpickle/"):
+        return ""  # Ubuntu 24.04: the bundled Qt does not load the plugins of the system
+    try:
+        info = platform.freedesktop_os_release()
+    except OSError:
+        return ""
+    family = {info.get("ID", ""), *info.get("ID_LIKE", "").split()}
+    if family & {"debian", "ubuntu"}:
+        return "kimageformat6-plugins"
+    if "fedora" in family:
+        return "kf6-kimageformats" + (" + libheif-freeworld (RPM Fusion)" if ext in (".heic", ".heif") else "")
+    if "arch" in family:
+        return "kimageformats + libjxl" if ext == ".jxl" else "python-pillow-heif" if ext != ".avif" else "kimageformats"
+    return ""
+
+
+def _no_codec(ext: str) -> str:
+    """Why a file in a codec format does not open here, and what to install."""
+    name, packages = ext[1:].upper(), _codec_packages(ext)
+    if packages:
+        return tr("Dit systeem kan nog geen {}-bestanden openen. Installeer {} en start PixelPickle opnieuw.").format(name, packages)
+    return tr("Dit systeem heeft geen ondersteuning voor {}-bestanden.").format(name)
 
 
 def _codec_patterns() -> str:
@@ -148,6 +175,8 @@ def load(path: str) -> Document:
             raise FileError(str(e))
     img, exif, icc = _read_image(path)
     if img.isNull():
+        if ext in CODEC_READ and not can_read(ext):
+            raise FileError(_no_codec(ext))
         raise FileError(f"Kan {os.path.basename(path)} niet openen.")
     doc = Document(img.width(), img.height())
     doc.layers[0].image = img

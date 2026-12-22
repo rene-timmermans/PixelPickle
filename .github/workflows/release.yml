@@ -82,8 +82,11 @@ jobs:
       - name: Install and test
         run: |
           apt-get update
-          apt-get install -y ./pixelpickle_*_all.deb qt6-qpa-plugins
-          pixelpickle --selftest
+          # without recommended packages: everything the program needs must be a real dependency
+          apt-get install -y --no-install-recommends ./pixelpickle_*_all.deb qt6-qpa-plugins
+          pixelpickle --selftest > selftest.log || { cat selftest.log; exit 1; }
+          cat selftest.log
+          grep "HEIC: OK" selftest.log
       - uses: actions/upload-artifact@v4
         with: { name: debian, path: pixelpickle_*_all.deb }
 
@@ -101,8 +104,10 @@ jobs:
       - name: Install and test the same .deb on Ubuntu
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y ./pixelpickle_*_all.deb qt6-qpa-plugins
-          pixelpickle --selftest
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ./pixelpickle_*_all.deb qt6-qpa-plugins
+          pixelpickle --selftest > selftest.log || { cat selftest.log; exit 1; }
+          cat selftest.log
+          grep "HEIC: OK" selftest.log
 
   fedora:
     needs: source

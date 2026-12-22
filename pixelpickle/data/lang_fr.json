@@ -2180,5 +2180,7 @@
  "Envelop": "Enveloppe",
  "Papiersoort en kwaliteit kiezen bij het afdrukken": "Choisir le type de papier et la qualité lors de l’impression",
  "Via Printereigenschappen in het Windows-afdrukvenster kies je de papiersoort en kwaliteitsstand.": "Dans la fenêtre d’impression de Windows, ouvrez les propriétés de l’imprimante pour choisir le papier et la qualité.",
- "Kies de gewenste printer in de afdrukweergave.": "Sélectionnez l’imprimante souhaitée dans l’aperçu."
+ "Kies de gewenste printer in de afdrukweergave.": "Sélectionnez l’imprimante souhaitée dans l’aperçu.",
+ "Dit systeem kan nog geen {}-bestanden openen. Installeer {} en start PixelPickle opnieuw.": "Ce système ne peut pas encore ouvrir les fichiers {}. Installez {} et redémarrez PixelPickle.",
+ "Dit systeem heeft geen ondersteuning voor {}-bestanden.": "Ce système ne prend pas en charge les fichiers {}."
 }

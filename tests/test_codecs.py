@@ -7,7 +7,7 @@ os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
 os.environ["XDG_DATA_HOME"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from PIL import Image  # noqa: E402
-from PySide6.QtGui import QColor, QPainter  # noqa: E402
+from PySide6.QtGui import QColor, QImage, QPainter  # noqa: E402
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QInputDialog, QMessageBox  # noqa: E402
 
 app = QApplication(sys.argv)
@@ -46,6 +46,28 @@ try:
     raise AssertionError("wrote something else under the name .heic")
 except fileio.FileError:
     assert not os.listdir(tmp)
+heic = os.path.join(tmp, "foto.heic")
+with open(heic, "wb") as f:
+    f.write(b"\0\0\0\x18ftypheic")
+release, read = fileio.platform.freedesktop_os_release, fileio._read_image
+fileio._read_image = lambda path: (QImage(), None, None)
+for info, ext, packages in (({"ID": "ubuntu", "ID_LIKE": "debian"}, ".heic", "kimageformat6-plugins"),
+                            ({"ID": "debian"}, ".avif", "kimageformat6-plugins"),
+                            ({"ID": "fedora"}, ".heic", "kf6-kimageformats + libheif-freeworld (RPM Fusion)"),
+                            ({"ID": "fedora"}, ".jxl", "kf6-kimageformats"),
+                            ({"ID": "manjaro", "ID_LIKE": "arch"}, ".heic", "python-pillow-heif"),
+                            ({"ID": "other"}, ".heic", "")):
+    fileio.platform.freedesktop_os_release = lambda info=info: info
+    assert fileio._codec_packages(ext) == packages, (info, ext)
+    if ext == ".heic":
+        try:
+            fileio.load(heic)
+            raise AssertionError("opened without a codec")
+        except fileio.FileError as e:
+            assert "HEIC" in str(e) and packages in str(e) and "{}" not in str(e), e
+fileio.platform.freedesktop_os_release, fileio._read_image = release, read
+os.remove(heic)
+print("  Opening says which package is missing")
 print("1 Nothing offered without codecs, and no other format under that name")
 pretend([b"heic", b"heif", b"jxl"], [b"jxl"])
 assert "*.heic *.heif *.jxl)" in fileio.open_filter() and "HEIC" not in fileio.save_filter()

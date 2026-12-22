@@ -2180,5 +2180,7 @@
  "Envelop": "信封",
  "Papiersoort en kwaliteit kiezen bij het afdrukken": "打印时选择纸张类型和质量",
  "Via Printereigenschappen in het Windows-afdrukvenster kies je de papiersoort en kwaliteitsstand.": "在 Windows 打印对话框中打开打印机属性，可选择纸张类型和打印质量。",
- "Kies de gewenste printer in de afdrukweergave.": "请在打印预览中选择所需的打印机。"
+ "Kies de gewenste printer in de afdrukweergave.": "请在打印预览中选择所需的打印机。",
+ "Dit systeem kan nog geen {}-bestanden openen. Installeer {} en start PixelPickle opnieuw.": "此系统暂时无法打开 {} 文件。请安装 {}，然后重新启动 PixelPickle。",
+ "Dit systeem heeft geen ondersteuning voor {}-bestanden.": "此系统不支持 {} 文件。"
 }

@@ -2180,5 +2180,7 @@
  "Envelop": "Конверт",
  "Papiersoort en kwaliteit kiezen bij het afdrukken": "Выбрать тип бумаги и качество при печати",
  "Via Printereigenschappen in het Windows-afdrukvenster kies je de papiersoort en kwaliteitsstand.": "В окне печати Windows откройте свойства принтера, чтобы выбрать тип бумаги и качество.",
- "Kies de gewenste printer in de afdrukweergave.": "Выберите нужный принтер в окне предварительного просмотра."
+ "Kies de gewenste printer in de afdrukweergave.": "Выберите нужный принтер в окне предварительного просмотра.",
+ "Dit systeem kan nog geen {}-bestanden openen. Installeer {} en start PixelPickle opnieuw.": "Эта система пока не может открывать файлы {}. Установите {} и перезапустите PixelPickle.",
+ "Dit systeem heeft geen ondersteuning voor {}-bestanden.": "Эта система не поддерживает файлы {}."
 }

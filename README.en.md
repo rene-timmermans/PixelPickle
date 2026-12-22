@@ -180,6 +180,9 @@ Arabic (right to left). The language on first launch is English. Choose another 
 
 ## What's new
 
+**1.13.1** On Debian and Ubuntu, support for HEIC and AVIF now always comes along with the package. If your system still
+cannot open such a file, PixelPickle tells you which package is missing.
+
 **1.13.0** Open and save HEIC and AVIF like any other format, also in Batch Process, and open JPEG XL. Photo data (EXIF)
 and the color profile are kept, without the location if you like. Batch Process shows its progress per file and can
 move the originals to the trash.

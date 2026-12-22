@@ -2180,5 +2180,7 @@
  "Envelop": "ظرف",
  "Papiersoort en kwaliteit kiezen bij het afdrukken": "اختيار نوع الورق والجودة عند الطباعة",
  "Via Printereigenschappen in het Windows-afdrukvenster kies je de papiersoort en kwaliteitsstand.": "افتح خصائص الطابعة من نافذة الطباعة في Windows لاختيار نوع الورق وجودة الطباعة.",
- "Kies de gewenste printer in de afdrukweergave.": "اختر الطابعة المطلوبة في معاينة الطباعة."
+ "Kies de gewenste printer in de afdrukweergave.": "اختر الطابعة المطلوبة في معاينة الطباعة.",
+ "Dit systeem kan nog geen {}-bestanden openen. Installeer {} en start PixelPickle opnieuw.": "لا يمكن لهذا النظام فتح ملفات {} بعد. ثبّت {} ثم أعد تشغيل PixelPickle.",
+ "Dit systeem heeft geen ondersteuning voor {}-bestanden.": "هذا النظام لا يدعم ملفات {}."
 }
