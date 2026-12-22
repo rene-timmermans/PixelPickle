@@ -385,6 +385,8 @@ class Document(QObject):
         self.sel: QImage | None = None
         self.sel_lines = []
         self.path = None
+        self.exif = None  # photo data and color profile of the opened file (see metadata.py)
+        self.icc = None
         Document._counter += 1
         from .i18n import tr
         self.untitled = tr("Afbeelding{}").format(Document._counter)

@@ -126,8 +126,8 @@ run(0x81ad)
 assert sorted(os.listdir(outdir)) == ["vakantie_001.jpg", "vakantie_002.jpg", "vakantie_003.jpg"], os.listdir(outdir)
 print("10 Rename in batch")
 # preferences
-answers.append({"q": 75, "png": 9, "layered": 1}); run(0x8014)
-assert w.settings.value("layered_ext") == ".pspimage" and int(w.settings.value("png_compress")) == 9
+answers.append({"q": 75, "png": 9, "layered": 1, "exif": 1}); run(0x8014)
+assert w.settings.value("layered_ext") == ".pspimage" and int(w.settings.value("png_compress")) == 9 and int(w.settings.value("exif_mode")) == 1
 newloc = os.path.join(tmp, "eigen_vormen")
 dialogs.FileLocationsDialog.exec = lambda self: (self.edits["shapes"].setText(newloc), QDialog.DialogCode.Accepted)[-1]
 run(0x8152); assert userdata.folder("shapes") == newloc and userdata.shape_names() == []
@@ -141,20 +141,6 @@ print("12 Delete:", "to the trash" if not os.path.exists(vp) else "trash not ava
 run(0x8204); assert w.settings.value("layered_ext") is None
 w._prefs_reset = True
 print("13 Restore preferences")
-# HEIC in the first filter of the open dialog and for drag and drop, but only when Qt can read it
-from PySide6.QtGui import QImageReader  # noqa: E402
-real_formats = QImageReader.supportedImageFormats
-seen = []
-QFileDialog.getOpenFileNames = staticmethod(lambda *a, **k: (seen.append(a[3]), ([], ""))[1])
-for formats, expected in (([b"png", b"heic", b"heif"], True), ([b"png"], False)):
-    fileio.QImageReader.supportedImageFormats = staticmethod(lambda f=formats: f)
-    seen.clear(); w.file_open()
-    parts = seen[0].split(";;")
-    assert len(parts) == 3 and parts[2] == "Alle bestanden (*)" and "*.png" in parts[0], parts
-    assert ("*.heic" in parts[0]) == ("*.heif" in parts[0]) == expected, parts[0]
-    assert ("heic" in w._image_ext()) == expected
-fileio.QImageReader.supportedImageFormats = real_formats
-print("14 HEIC in the open filter when the Qt plugin is present")
 for s in w.mdi.subWindowList():
     s.canvas.doc.set_modified(False)
 print("ALL OK")

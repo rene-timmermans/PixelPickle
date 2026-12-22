@@ -7,11 +7,17 @@ import xml.etree.ElementTree as ET
 import numpy as np
 from PIL import Image, ImageOps
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, Qt
-from PySide6.QtGui import QImage, QImageReader, QPainter
+from PySide6.QtGui import QColorSpace, QImage, QImageReader, QImageWriter, QPainter
 
-from . import imageops as ops
+from . import imageops as ops, metadata
 from .document import BLEND_MODES, Document, Layer, new_image, ranges_active
 from .i18n import tr
+
+try:  # HEIC for Pillow; bundled on Windows, optional on Linux (where the Qt plugin can do the same)
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+except ImportError:
+    pass
 
 OPEN_FILTER = ("Alle afbeeldingen (*.ora *.png *.jpg *.jpeg *.jpe *.bmp *.gif *.tif *.tiff *.webp "
                "*.tga *.pcx *.ico *.psd *.ppm *.pgm *.pbm *.xpm *.jp2 *.dds *.pspimage *.psp *.pspframe "
@@ -20,17 +26,60 @@ OPEN_FILTER = ("Alle afbeeldingen (*.ora *.png *.jpg *.jpeg *.jpe *.bmp *.gif *.
 # OpenRaster (open standard) is the native layered format; .pspimage remains as an extra choice
 SAVE_FILTER = ("OpenRaster met lagen (*.ora);;PNG (*.png);;JPEG (*.jpg *.jpeg);;TIFF (*.tif *.tiff);;BMP (*.bmp);;"
                "WebP (*.webp);;GIF (*.gif);;Targa (*.tga);;PspImage (*.pspimage)")
+ORA_EXIF, ORA_ICC = "pixelpickle/exif", "pixelpickle/profile.icc"
 LAYERED = {".ora", ".pspimage", ".psp"}
 PSP_EXT = {".pspimage", ".psp", ".pspframe", ".psptube", ".pspmask", ".tub", ".msk"}
-# Read through a Qt image plugin that is not installed everywhere, so only offered when present
-QT_PLUGIN_EXT = ("heic", "heif")
+# Need a codec that is not present everywhere, so only offered when Pillow or a Qt plugin can handle them
+CODEC_READ = (".heic", ".heif", ".avif", ".jxl")
+CODEC_WRITE = (("HEIC", (".heic", ".heif")), ("AVIF", (".avif",)))
+WRITABLE = {".pspimage", ".psp", ".ora", ".png", ".jpg", ".jpeg", ".jpe", ".tif", ".tiff", ".bmp", ".webp", ".gif", ".tga"}
+WITH_QUALITY = {".jpg", ".jpeg", ".jpe", ".webp", ".heic", ".heif", ".avif"}
+
+
+def _pillow_has(ext, handlers) -> bool:
+    return Image.registered_extensions().get(ext) in handlers
+
+
+def can_read(ext: str) -> bool:
+    """Whether this system has a codec to open files with this extension."""
+    return _pillow_has(ext, Image.OPEN) or ext[1:].encode() in {bytes(f) for f in QImageReader.supportedImageFormats()}
+
+
+def can_write(ext: str) -> bool:
+    """Whether files with this extension can be saved on this system."""
+    return (ext in WRITABLE or _pillow_has(ext, Image.SAVE)
+            or ext[1:].encode() in {bytes(f) for f in QImageWriter.supportedImageFormats()})
+
+
+def codec_write_formats():
+    """[(name, extensions)] of the codec formats that can be saved on this system."""
+    return [(name, exts) for name, exts in CODEC_WRITE if can_write(exts[0])]
+
+
+def writable(ext: str) -> bool:
+    """Whether Save can write a file with this extension back in its own format."""
+    return ext in WRITABLE or any(ext in exts for _, exts in codec_write_formats())
+
+
+def _codec_patterns() -> str:
+    return "".join(f" *{ext}" for ext in CODEC_READ if can_read(ext))
 
 
 def open_filter() -> str:
-    """OPEN_FILTER in the chosen language, with the plugin formats this system can read added to the first entry."""
-    supported = {bytes(f).decode() for f in QImageReader.supportedImageFormats()}
-    extra = "".join(f" *.{ext}" for ext in QT_PLUGIN_EXT if ext in supported)
-    return tr(OPEN_FILTER).replace(")", extra + ")", 1)
+    """OPEN_FILTER in the chosen language, with the codec formats this system can read added to the first entry."""
+    return tr(OPEN_FILTER).replace(")", _codec_patterns() + ")", 1)
+
+
+def image_filter() -> str:
+    """Filter for flat images: patterns, masks, selections and brushes."""
+    return tr("Afbeeldingen") + f" (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp{_codec_patterns()})"
+
+
+def save_filter() -> str:
+    """SAVE_FILTER in the chosen language, with the codec formats this system can write after WebP."""
+    webp = "WebP (*.webp)"
+    extra = "".join(f";;{name} ({' '.join('*' + e for e in exts)})" for name, exts in codec_write_formats())
+    return tr(SAVE_FILTER).replace(webp, webp + extra, 1)
 
 
 class FileError(Exception):
@@ -50,6 +99,37 @@ def _pil_to_qimage(im: Image.Image) -> QImage:
     return ops.rgba_to_qimage(np.asarray(im.convert("RGBA")))
 
 
+def read_image(path: str) -> QImage:
+    """A flat image through Pillow, otherwise through Qt; a null image if neither can read it."""
+    return _read_image(path)[0]
+
+
+def _read_image(path: str):
+    """(image, exif, icc)"""
+    try:
+        with Image.open(path) as im:
+            exif, icc = metadata.read(im)
+            return _pil_to_qimage(ImageOps.exif_transpose(im)), exif, icc
+    except Exception:
+        img = QImage(path)
+        if img.isNull():
+            return img, None, None
+        # Qt does not pass on the EXIF block
+        return img.convertToFormat(ops.FMT), None, metadata.rgb_profile(bytes(img.colorSpace().iccProfile()))
+
+
+def _save_with_qt(arr, path, ext, quality, icc=None):
+    writer = QImageWriter(path, ext[1:].encode())
+    writer.setQuality(quality)
+    img = ops.rgba_to_qimage(arr)
+    if arr[..., 3].min() == 255:
+        img = img.convertToFormat(QImage.Format.Format_RGB32)
+    if icc:
+        img.setColorSpace(QColorSpace.fromIccProfile(icc))
+    if not writer.write(img):
+        raise OSError(writer.errorString())
+
+
 def load(path: str) -> Document:
     ext = os.path.splitext(path)[1].lower()
     if ext == ".ora":
@@ -60,17 +140,12 @@ def load(path: str) -> Document:
             return psp.load(path)
         except psp.PspError as e:
             raise FileError(str(e))
-    try:
-        with Image.open(path) as im:
-            im = ImageOps.exif_transpose(im)
-            img = _pil_to_qimage(im)
-    except Exception:
-        img = QImage(path)
-        if img.isNull():
-            raise FileError(f"Kan {os.path.basename(path)} niet openen.")
-        img = img.convertToFormat(ops.FMT)
+    img, exif, icc = _read_image(path)
+    if img.isNull():
+        raise FileError(f"Kan {os.path.basename(path)} niet openen.")
     doc = Document(img.width(), img.height())
     doc.layers[0].image = img
+    doc.exif, doc.icc = exif, icc
     if img.hasAlphaChannel() and ops.qimage_to_rgba(img)[..., 3].min() < 255:
         from .document import raster_name
         doc.layers[0].name = raster_name(1)
@@ -96,17 +171,32 @@ def save(doc: Document, path: str, quality=90):
         bg = Image.new("RGB", im.size, (255, 255, 255))
         bg.paste(im, mask=im.split()[3])
         im = bg
-    kwargs = {}
-    if ext in (".jpg", ".jpeg", ".jpe", ".webp"):
+    kwargs = metadata.save_args(doc, ext)
+    if ext in WITH_QUALITY:
         kwargs["quality"] = quality
     if ext in (".tif", ".tiff"):
         kwargs["compression"] = "tiff_lzw"
     if ext == ".png":  # compression from the file formats preferences
         from PySide6.QtCore import QSettings
         kwargs["compress_level"] = int(QSettings("PixelPickle", "PixelPickle").value("png_compress", 6))
+    codec = ext in CODEC_READ
+    if codec and arr[..., 3].min() == 255:  # no alpha plane when nothing is transparent
+        im = im.convert("RGB")
     tmp = path + ".tmp"
     try:
-        im.save(tmp, format=Image.registered_extensions().get(ext, "PNG"), **kwargs)
+        if codec and not _pillow_has(ext, Image.SAVE):
+            if not can_write(ext):  # never write another format under this name
+                raise FileError(f"Kan {os.path.basename(path)} niet opslaan: dit systeem heeft geen ondersteuning voor {ext}.")
+            _save_with_qt(arr, tmp, ext, quality, kwargs.get("icc_profile"))
+        else:
+            fmt = Image.registered_extensions().get(ext, "PNG")
+            try:
+                im.save(tmp, format=fmt, **kwargs)
+            except Exception:
+                if "exif" not in kwargs:
+                    raise
+                del kwargs["exif"]  # the image matters more than its photo data
+                im.save(tmp, format=fmt, **kwargs)
         os.replace(tmp, path)
     except Exception as e:
         if os.path.exists(tmp):
@@ -168,6 +258,9 @@ def save_ora(doc: Document, path: str):
             root.set("pixelpickle-channels", json.dumps(chans))
         z.writestr("stack.xml", ET.tostring(root, encoding="utf-8", xml_declaration=True),
                    compress_type=zipfile.ZIP_DEFLATED)
+        for name, data in ((ORA_EXIF, metadata.exif_for(doc)), (ORA_ICC, doc.icc)):
+            if data:
+                z.writestr(name, data, compress_type=zipfile.ZIP_DEFLATED)
         flat = doc.flattened()
         z.writestr("mergedimage.png", _png_bytes(flat), compress_type=zipfile.ZIP_STORED)
         thumb = flat.scaled(256, 256, Qt.AspectRatioMode.KeepAspectRatio)
@@ -188,6 +281,9 @@ def load_ora(path: str) -> Document:
         root = ET.fromstring(z.read("stack.xml"))
         w, h = int(root.get("w")), int(root.get("h"))
         doc = Document(w, h, None)
+        names = z.namelist()
+        doc.exif = z.read(ORA_EXIF) if ORA_EXIF in names else None
+        doc.icc = metadata.rgb_profile(z.read(ORA_ICC)) if ORA_ICC in names else None
         layers = []  # top to bottom, as in the file
 
         def props(el, lay):

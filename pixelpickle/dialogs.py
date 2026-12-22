@@ -1736,9 +1736,10 @@ class PngOptimizerDialog(QDialog):
     """PNG optimization: color type (32 bits with transparency, 24 bits, 8 bits palette), number of colors and
     compression, with the expected file size."""
 
-    def __init__(self, parent, rgba):
+    def __init__(self, parent, rgba, metadata=None):
         super().__init__(parent)
         self.setWindowTitle("PNG-optimalisatie")
+        self.metadata = metadata or {}  # photo data and color profile for Pillow
         self.rgba = rgba
         f = QFormLayout(self)
         self.kind = QComboBox()
@@ -1773,7 +1774,8 @@ class PngOptimizerDialog(QDialog):
                             dither=Image.Dither.FLOYDSTEINBERG)
 
     def save(self, target):
-        self.pil_image().save(target, "PNG", optimize=self.level.value() >= 9, compress_level=self.level.value())
+        self.pil_image().save(target, "PNG", optimize=self.level.value() >= 9, compress_level=self.level.value(),
+                              **self.metadata)
 
     def _estimate(self):
         import io
@@ -1966,7 +1968,10 @@ class BatchDialog(QDialog):
         v.addLayout(row)
         f = QFormLayout()
         self.fmt = QComboBox()
-        self.fmt.addItems([n for n, _ in self.FORMATS])
+        from . import fileio
+        self.formats = list(self.FORMATS)
+        self.formats[3:3] = [(name, exts[0]) for name, exts in fileio.codec_write_formats()]  # after WebP
+        self.fmt.addItems([n for n, _ in self.formats])
         self.quality = _spin(1, 100, 90)
         self.maxsize = _spin(0, 20000, 0, " px")
         self.outdir = QLineEdit()
@@ -1978,11 +1983,13 @@ class BatchDialog(QDialog):
         orow.addWidget(self.outdir, 1)
         orow.addWidget(browse)
         f.addRow("Opslaan als:", self.fmt)
-        f.addRow("Kwaliteit (JPEG/WebP):", self.quality)
+        f.addRow("Kwaliteit (JPEG/WebP/HEIC/AVIF):", self.quality)
         f.addRow("Langste zijde hoogstens (0 = niet verkleinen):", self.maxsize)
         f.addRow("Map:", orow)
         self.overwrite = QCheckBox("Bestaande bestanden overschrijven")
         f.addRow(self.overwrite)
+        self.remove = QCheckBox("Originelen verwijderen (naar de prullenbak)")
+        f.addRow(self.remove)
         v.addLayout(f)
         bb = _buttons(self)
         bb.button(QDialogButtonBox.StandardButton.Ok).setText("Starten")
@@ -2003,8 +2010,9 @@ class BatchDialog(QDialog):
 
     def values(self):
         return dict(files=[self.list.item(i).text() for i in range(self.list.count())],
-                    ext=self.FORMATS[self.fmt.currentIndex()][1], quality=self.quality.value(),
-                    maxsize=self.maxsize.value(), outdir=self.outdir.text().strip(), overwrite=self.overwrite.isChecked())
+                    ext=self.formats[self.fmt.currentIndex()][1], quality=self.quality.value(),
+                    maxsize=self.maxsize.value(), outdir=self.outdir.text().strip(), overwrite=self.overwrite.isChecked(),
+                    remove=self.remove.isChecked())
 
 
 class BatchRenameDialog(QDialog):

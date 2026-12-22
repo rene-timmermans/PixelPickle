@@ -1,6 +1,6 @@
 # Package description for PixelPickle. Build: run  makepkg  in this folder (or use ../tools/build_package.sh)
 pkgname=pixelpickle
-pkgver=1.12.2
+pkgver=1.13.0
 pkgrel=1
 pkgdesc="Photo editor for Linux with a clear, familiar tool layout"
 arch=('any')
@@ -9,7 +9,10 @@ license=('GPL-3.0-or-later')
 depends=('python' 'pyside6' 'python-numpy' 'python-pillow' 'python-pycups')
 optdepends=('noto-fonts: default font for text'
             'noto-fonts-cjk: Chinese characters in the Chinese translation'
-            'ttf-dejavu: extra fonts')
+            'ttf-dejavu: extra fonts'
+            'python-pillow-heif: open and save HEIC'
+            'kimageformats: open JPEG XL'
+            'libjxl: JPEG XL support in kimageformats')
 source=("pixelpickle-${pkgver}.tar.gz")
 sha256sums=('SKIP')
 

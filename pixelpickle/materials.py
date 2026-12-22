@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QDialogButtonBo
                                QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton,
                                QSpinBox, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
-from . import icons
+from . import fileio, icons
 from . import imageops as ops
 from . import material as M
 from .i18n import tr
@@ -387,10 +387,10 @@ class MaterialDialog(QDialog):
 
     def _pat_from_file(self):
         fn, _ = QFileDialog.getOpenFileName(self, tr("Patroon laden"), "",
-                                            tr("Afbeeldingen") + " (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp)")
+                                            fileio.image_filter())
         if not fn:
             return
-        img = QImage(fn)
+        img = fileio.read_image(fn)
         if img.isNull():
             return
         import os

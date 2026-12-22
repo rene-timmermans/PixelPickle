@@ -87,15 +87,16 @@ without having to search.
 
 **Files and safety**
 
-- Open and save PNG, JPEG, TIFF, BMP, WebP, GIF (including transparency through GIF optimisation),
+- Open and save PNG, JPEG, TIFF, BMP, WebP, HEIC, AVIF, GIF (including transparency through GIF optimisation),
   OpenRaster (.ora, the open standard preserving layers and vectors) and .pspimage
   (opening existing files, with saving as an additional option).
+- Photo data (EXIF, such as date and camera) and the color profile are kept, without the location if you like.
 - PNG optimisation, image maps (HTML) and screen capture.
 - Printing through a what-you-see-is-what-you-get print view: drag and resize the image on the paper (A3 to Legal,
   portrait or landscape), type position and size in mm or fill the paper; unlock the aspect ratio to set
   width and height independently. Centimeter rulers show where the image ends up while you drag. Borderless
   printing on printers that support it, or save as PDF.
-- Batch processing (conversion and resizing) and batch renaming.
+- Batch processing (conversion and resizing, with progress and optionally moving the originals to the trash) and batch renaming.
 - Undo and redo, with every step in the History palette (click a step to go straight to it);
   revert to the previous version.
 - Autosave to a recovery folder at a configurable interval.
@@ -120,6 +121,11 @@ or run `pixelpickle`.
 | Debian 13 or newer, Ubuntu 26.04 | `sudo apt install ./pixelpickle_<version>-1_all.deb` | `sudo apt remove pixelpickle` |
 | Ubuntu 24.04 LTS | Open `pixelpickle_<version>-2ubuntu24.04_amd64.deb` or `…_arm64.deb` with App Center | Through App Center, or `sudo apt remove pixelpickle` |
 | Fedora | `sudo dnf install ./pixelpickle-<version>-1.*.noarch.rpm` | `sudo dnf remove pixelpickle` |
+
+Opening and saving HEIC and AVIF (and opening JPEG XL) works when your system supports those formats; PixelPickle
+only shows what is possible on yours. On Windows HEIC and AVIF are included. On Arch, install `python-pillow-heif` for
+HEIC, on Fedora `libheif-freeworld` from RPM Fusion; on Debian and Ubuntu 26.04 it comes along
+automatically. The package for Ubuntu 24.04 does not support these formats.
 
 Every package is automatically built, installed and tested on its distribution for each release.
 
@@ -173,6 +179,10 @@ Arabic (right to left). The language on first launch is English. Choose another 
 **File > Preferences > General Program Preferences**; the user manual is available in every language.
 
 ## What's new
+
+**1.13.0** Open and save HEIC and AVIF like any other format, also in Batch Process, and open JPEG XL. Photo data (EXIF)
+and the color profile are kept, without the location if you like. Batch Process shows its progress per file and can
+move the originals to the trash.
 
 **1.12.2** The windows for opening, saving and exporting files now show their title and file types in the chosen
 language. The same goes for choosing a folder and for Batch Process.

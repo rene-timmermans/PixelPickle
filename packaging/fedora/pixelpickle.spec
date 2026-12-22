@@ -14,6 +14,8 @@ Requires:       python3-cups
 Recommends:     google-noto-sans-fonts
 Recommends:     google-noto-sans-cjk-fonts
 Recommends:     google-noto-sans-arabic-fonts
+# AVIF and JPEG XL; HEIC as well once libheif-freeworld from RPM Fusion is installed
+Recommends:     kf6-kimageformats
 # The Python files live outside site-packages: do not byte-compile them or derive dependencies from them
 %global __brp_python_bytecompile %{nil}
 %global __requires_exclude_from ^%{_datadir}/pixelpickle/.*$

@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QDialog
                                QMainWindow, QMdiArea, QMdiSubWindow, QMenu, QMessageBox,
                                QStatusBar, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
-from . import dialogs, fileio
+from . import dialogs, fileio, metadata
 from . import imageops as ops
 from .canvas import Canvas
 from .document import BG_NAMES, Document, Layer, new_image, paint_layer, raster_name, set_transformed
@@ -1204,6 +1204,7 @@ class MainWindow(QMainWindow):
         size_changed = (nd.w, nd.h) != (d.w, d.h)
         d.w, d.h, d.layers, d.active, d.channels = nd.w, nd.h, nd.layers, nd.active, nd.channels
         d.px_per_pt = nd.px_per_pt
+        metadata.copy(nd, d)
         d.set_selection(None)
         d.set_modified(False)
         if size_changed:
@@ -1295,10 +1296,10 @@ class MainWindow(QMainWindow):
         """Import custom brush: an image becomes a custom brush (dark = paint)."""
         from . import userdata
         paths, _ = QFileDialog.getOpenFileNames(self, tr("Aangepast penseel importeren"), "",
-                                                tr("Afbeeldingen") + " (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp)")
+                                                fileio.image_filter())
         done = []
         for path in paths:
-            img = QImage(path)
+            img = fileio.read_image(path)
             if not img.isNull():
                 userdata.save_brush(os.path.splitext(os.path.basename(path))[0], userdata.brush_weight_from_image(img))
                 done.append(os.path.basename(path))
@@ -1331,7 +1332,7 @@ class MainWindow(QMainWindow):
 
     def export_png(self):
         d = self.doc()
-        dlg = dialogs.PngOptimizerDialog(self, ops.qimage_to_rgba(d.flattened()))
+        dlg = dialogs.PngOptimizerDialog(self, ops.qimage_to_rgba(d.flattened()), metadata.save_args(d, ".png"))
         if not dlg.exec():
             return
         path = self._export_path(d, ".png", tr("PNG-optimalisatie"))
@@ -1392,38 +1393,89 @@ class MainWindow(QMainWindow):
         dlg = dialogs.BatchDialog(self, files)
         if not dlg.exec():
             return
-        v = dlg.values()
-        done, failed = 0, []
+        self._run_batch(dlg.values())
+
+    def _run_batch(self, v):
+        """Convert the files one by one on a separate thread, so the progress window keeps responding."""
+        import threading
+        import time
         from PySide6.QtWidgets import QProgressDialog
-        prog = QProgressDialog(tr("Bezig met verwerken..."), tr("Annuleren"), 0, len(v["files"]), self)
+        files = list(dict.fromkeys(v["files"]))
+        done, removed, failed, kept = 0, 0, [], []
+        made = []  # results of this batch: never overwrite those, nor a file that still has to be processed
+        prog = QProgressDialog("", tr("Annuleren"), 0, len(files), self)
+        prog.setWindowTitle(tr("Batchverwerking"))
         prog.setWindowModality(Qt.WindowModality.WindowModal)
-        for k, path in enumerate(v["files"]):
+        prog.setMinimumWidth(420)
+        prog.setMinimumDuration(0)
+        prog.setAutoClose(False)
+        prog.setAutoReset(False)
+        for k, path in enumerate(files):
+            prog.setLabelText(tr("Bestand {} van {}: {}").format(k + 1, len(files), os.path.basename(path)))
             prog.setValue(k)
             QApplication.processEvents()
             if prog.wasCanceled():
                 break
-            try:
-                doc = fileio.load(path)
-                if v["maxsize"] and max(doc.w, doc.h) > v["maxsize"]:
-                    s_ = v["maxsize"] / max(doc.w, doc.h)
-                    doc.resize_image(max(1, round(doc.w * s_)), max(1, round(doc.h * s_)))
-                folder = v["outdir"] or os.path.dirname(path)
-                target = os.path.join(folder, os.path.splitext(os.path.basename(path))[0] + v["ext"])
-                if os.path.exists(target) and not v["overwrite"]:
-                    stem = os.path.splitext(target)[0]
-                    n = 2
-                    while os.path.exists(f"{stem} ({n}){v['ext']}"):
-                        n += 1
-                    target = f"{stem} ({n}){v['ext']}"
-                fileio.save(doc, target, v["quality"])
-                done += 1
-            except Exception as e:  # noqa: BLE001 - skip a broken file
-                failed.append(f"{os.path.basename(path)}: {e}")
-        prog.setValue(len(v["files"]))
+            stem = os.path.join(v["outdir"] or os.path.dirname(path), os.path.splitext(os.path.basename(path))[0])
+            target, n = stem + v["ext"], 2
+            while os.path.exists(target) and (not v["overwrite"] or any(same_file(target, p) for p in made + files[k + 1:])):
+                target, n = f"{stem} ({n}){v['ext']}", n + 1
+            errors = []
+
+            def work(source=path, target=target, errors=errors):
+                try:
+                    self._convert_file(source, target, v)
+                except Exception as e:  # noqa: BLE001 - skip a broken file
+                    errors.append(str(e))
+            thread = threading.Thread(target=work)
+            thread.start()
+            while thread.is_alive():
+                QApplication.processEvents()
+                time.sleep(0.01)
+            if errors:
+                failed.append(f"{os.path.basename(path)}: {errors[0]}")
+                continue
+            done += 1
+            made.append(target)
+            if v.get("remove") and not same_file(path, target):
+                problem = self._remove_original(path)
+                if problem:
+                    kept.append(f"{os.path.basename(path)}: {problem}")
+                else:
+                    removed += 1
+        prog.close()
+        prog.deleteLater()
         msg = tr("{} bestanden verwerkt.").format(done)
-        if failed:
-            msg += "\n\n" + tr("Niet gelukt:") + "\n" + "\n".join(failed[:10])
+        if removed:
+            msg += "\n" + tr("{} originelen naar de prullenbak verplaatst.").format(removed)
+        for title, lines in ((tr("Niet gelukt:"), failed), (tr("Originelen behouden:"), kept)):
+            if lines:
+                msg += "\n\n" + title + "\n" + "\n".join(lines[:10])
         QMessageBox.information(self, APP, msg)
+
+    @staticmethod
+    def _convert_file(source, target, v):
+        doc = fileio.load(source)
+        if v["maxsize"] and max(doc.w, doc.h) > v["maxsize"]:
+            s_ = v["maxsize"] / max(doc.w, doc.h)
+            doc.resize_image(max(1, round(doc.w * s_)), max(1, round(doc.h * s_)))
+        fileio.save(doc, target, v["quality"])
+        if v.get("remove"):  # the original may only go once the result has proven to be readable
+            back = fileio.load(target)
+            if (back.w, back.h) != (doc.w, doc.h):
+                raise fileio.FileError(tr("Het opgeslagen bestand kon niet worden gecontroleerd."))
+
+    def _remove_original(self, path):
+        """Move a converted original to the trash and close it here; returns why not, or None when done."""
+        from PySide6.QtCore import QFile
+        windows = [s for s in self.mdi.subWindowList() if s.canvas.doc.path and same_file(s.canvas.doc.path, path)]
+        if any(s.canvas.doc.modified for s in windows):
+            return tr("Geopend met wijzigingen die nog niet zijn opgeslagen.")
+        if not QFile.moveToTrash(path):
+            return tr("Het bestand kon niet naar de prullenbak worden verplaatst.")
+        for s in windows:
+            s.close()
+        return None
 
     def batch_rename(self):
         dlg = dialogs.BatchRenameDialog(self)
@@ -1449,10 +1501,13 @@ class MainWindow(QMainWindow):
             ("q", tr("JPEG-kwaliteit:"), "int", 1, 100, int(st.value("quality", 90))),
             ("png", tr("PNG-compressie (0 tot 9):"), "int", 0, 9, int(st.value("png_compress", 6))),
             ("layered", tr("Standaardindeling met lagen:"), "choice", ["OpenRaster (.ora)", ".pspimage"],
-             1 if st.value("layered_ext", ".ora") == ".pspimage" else 0)])
+             1 if st.value("layered_ext", ".ora") == ".pspimage" else 0),
+            ("exif", tr("Fotogegevens (EXIF) bij opslaan:"), "choice",
+             [tr("Bewaren"), tr("Bewaren zonder locatie"), tr("Weglaten")], metadata.mode())])
         if v is not None:
             st.setValue("quality", v["q"])
             st.setValue("png_compress", v["png"])
+            st.setValue("exif_mode", v["exif"])
             st.setValue("layered_ext", ".pspimage" if v["layered"] == 1 else ".ora")
 
     def file_locations(self):
@@ -1481,12 +1536,11 @@ class MainWindow(QMainWindow):
             self._sync_seledit_check()
         path = doc.path
         ext = os.path.splitext(path)[1].lower() if path else ""
-        writable = {".pspimage", ".psp", ".ora", ".png", ".jpg", ".jpeg", ".jpe", ".tif", ".tiff", ".bmp", ".webp", ".gif", ".tga"}
-        if ask or not path or ext not in writable:
+        if ask or not path or not fileio.writable(ext):
             base = os.path.splitext(path)[0] if path else os.path.join(
                 self.settings.value("lastdir", pictures_dir()), doc.untitled)
             default_ext = self.settings.value("layered_ext", ".ora") if len(doc.layers) > 1 else ".png"
-            path, flt = QFileDialog.getSaveFileName(self, tr("Opslaan als"), base + default_ext, tr(fileio.SAVE_FILTER),
+            path, flt = QFileDialog.getSaveFileName(self, tr("Opslaan als"), base + default_ext, fileio.save_filter(),
                                                     tr("OpenRaster met lagen (*.ora)") if default_ext == ".ora" else "PNG (*.png)")
             if not path:
                 return False
@@ -1501,7 +1555,7 @@ class MainWindow(QMainWindow):
             if r != QMessageBox.StandardButton.Yes:
                 return False
         quality = 90
-        if ext in (".jpg", ".jpeg", ".jpe", ".webp"):
+        if ext in fileio.WITH_QUALITY:
             quality, ok = QInputDialog.getInt(self, "Kwaliteit", "Kwaliteit (1 tot 100):",
                                               int(self.settings.value("quality", 90)), 1, 100)
             if not ok:
@@ -1556,7 +1610,8 @@ class MainWindow(QMainWindow):
             from PIL import Image
             arr = ops.qimage_to_rgba(d.flattened(QColor(255, 255, 255)))
             Image.fromarray(arr[..., :3]).save(path, "JPEG", quality=dlg.q.value(), progressive=dlg.prog.isChecked(),
-                                              subsampling=[0, 1, 2][dlg.sub.currentIndex()], optimize=True)
+                                              subsampling=[0, 1, 2][dlg.sub.currentIndex()], optimize=True,
+                                              **metadata.save_args(d, ".jpg"))
             self.statusBar().showMessage(f"Geëxporteerd: {path}", 4000)
 
     # ================================================================ edit
@@ -1805,11 +1860,11 @@ class MainWindow(QMainWindow):
 
     def load_mask(self):
         path, _ = QFileDialog.getOpenFileName(self, tr("Masker laden vanaf schijf"), self.settings.value("lastdir", ""),
-                                              tr("Afbeeldingen") + " (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp *.gif)")
+                                              fileio.image_filter())
         if not path:
             return
         d = self.doc()
-        img = QImage(path)
+        img = fileio.read_image(path)
         if img.isNull():
             return
         img = img.scaled(d.w, d.h, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
@@ -2692,11 +2747,11 @@ class MainWindow(QMainWindow):
 
     def sel_load_disk(self):
         path, _ = QFileDialog.getOpenFileName(self, tr("Selectie laden vanaf schijf"), self.settings.value("lastdir", ""),
-                                              tr("Afbeeldingen") + " (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp *.gif)")
+                                              fileio.image_filter())
         if not path:
             return
         d = self.doc()
-        img = QImage(path)
+        img = fileio.read_image(path)
         if img.isNull():
             return
         img = img.scaled(d.w, d.h, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
@@ -2940,6 +2995,7 @@ class MainWindow(QMainWindow):
         nd.layers = [l.clone() for l in d.layers]
         nd.active = d.active
         nd.channels = list(d.channels)
+        metadata.copy(d, nd)
         self.add_document(nd)
 
     def fit_window_to_image(self):

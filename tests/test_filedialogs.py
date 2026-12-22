@@ -38,7 +38,7 @@ def ask(what, *expected):
     calls.clear(); what()
     assert len(calls) == 1, calls
     want = tuple(catalog.get(t, t) for t in expected)
-    got = tuple(re.sub(r" \*\.hei[cf]", "", t) for t in calls[0])
+    got = tuple(re.sub(r" \*\.(heic|heif|avif|jxl)|;;(HEIC|AVIF) \([^)]*\)", "", t) for t in calls[0])
     assert got[:len(want)] == want, (lang, got, want)
     return calls[0]
 

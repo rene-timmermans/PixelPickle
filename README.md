@@ -88,15 +88,16 @@ niet hoeft te zoeken.
   tussen twee afbeeldingen en fotolijsten.
 
 **Bestanden en veiligheid**
-- Openen en opslaan: PNG, JPEG, TIFF, BMP, WebP, GIF (ook transparant, via GIF-optimalisatie),
+- Openen en opslaan: PNG, JPEG, TIFF, BMP, WebP, HEIC, AVIF, GIF (ook transparant, via GIF-optimalisatie),
   OpenRaster (.ora, de open standaard waarin lagen en vectoren bewaard blijven) en .pspimage
   (openen van bestaande bestanden, en opslaan als extra keuze).
+- Fotogegevens (EXIF, zoals datum en camera) en het kleurprofiel blijven bewaard, desgewenst zonder locatie.
 - PNG-optimalisatie, afbeelding met hyperlinks (HTML) en schermopname.
 - Afdrukken in een venster waarin je ziet wat je krijgt: versleep en vergroot de afbeelding op het papier (A3 tot
   Legal, staand of liggend), typ positie en afmeting in mm of maak hem papiervullend; ontgrendel de
   verhouding om breedte en hoogte los in te stellen. Linialen in centimeters tonen tijdens het slepen
   waar de afbeelding uitkomt. Randloos afdrukken op printers die het kunnen, of opslaan als PDF.
-- Batchverwerking (omzetten en verkleinen) en namen in batch wijzigen.
+- Batchverwerking (omzetten en verkleinen, met voortgang en desgewenst de originelen naar de prullenbak) en namen in batch wijzigen.
 - Ongedaan maken en opnieuw, met alle stappen in het palet Geschiedenis (klik op een stap en je bent er
   meteen); naar de vorige versie terug.
 - Automatisch opslaan naar een herstelmap, op een instelbaar interval.
@@ -120,6 +121,11 @@ of start je het met `pixelpickle`.
 | Debian 13 of nieuwer, Ubuntu 26.04 | `sudo apt install ./pixelpickle_<versie>-1_all.deb` | `sudo apt remove pixelpickle` |
 | Ubuntu 24.04 LTS | Open `pixelpickle_<versie>-2ubuntu24.04_amd64.deb` of `…_arm64.deb` met App Center | Via App Center, of `sudo apt remove pixelpickle` |
 | Fedora | `sudo dnf install ./pixelpickle-<versie>-1.*.noarch.rpm` | `sudo dnf remove pixelpickle` |
+
+HEIC en AVIF openen en opslaan (en JPEG XL openen) werkt als je systeem die formaten ondersteunt; PixelPickle toont
+alleen wat bij jou kan. Op Windows zitten HEIC en AVIF erbij. Op Arch installeer je voor HEIC `python-pillow-heif`,
+op Fedora `libheif-freeworld` uit RPM Fusion; op Debian en Ubuntu 26.04 komt het vanzelf mee. Het pakket voor
+Ubuntu 24.04 ondersteunt deze formaten niet.
 
 Elk pakket wordt bij een release automatisch gebouwd, geïnstalleerd en getest op die distributie.
 
@@ -174,6 +180,10 @@ Arabisch (van rechts naar links). Bij de eerste start is de taal Engels. Kies ee
 **File > Preferences > General Program Preferences**; de gebruikershandleiding is er in elke taal.
 
 ## Wat er nieuw is
+
+**1.13.0** HEIC en AVIF open je en sla je op zoals elk ander formaat, ook in Batchverwerking, en JPEG XL kun je openen.
+Fotogegevens (EXIF) en het kleurprofiel blijven bewaard, desgewenst zonder locatie. Batchverwerking toont per bestand
+de voortgang en kan de originelen naar de prullenbak verplaatsen.
 
 **1.12.2** De vensters om bestanden te openen, op te slaan en te exporteren tonen hun titel en bestandstypen nu in de
 gekozen taal. Dat geldt ook voor het kiezen van een map en voor Batchverwerking.

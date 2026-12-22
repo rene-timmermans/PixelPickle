@@ -31,8 +31,36 @@ def selftest(app):
     english = w.menuBar().actions()[0].text() == "&File"
     print("English:", "OK" if english else "FAIL")
     ok = ok and english
+    ok = _selftest_codecs() and ok
     print("OK" if ok else "FAIL")
     return 0 if ok else 1
+
+
+def _selftest_codecs():
+    """Report which optional formats work here and save and reopen each one that is offered. The packaged
+    Windows program brings its own codecs, so there HEIC and AVIF must be present."""
+    import os
+    import tempfile
+    from . import fileio
+    from .document import Document
+    ok = True
+    offered = [name for name, _ in fileio.codec_write_formats()]
+    print("Codecs to open:", *[e for e in fileio.CODEC_READ if fileio.can_read(e)], "| to save:", *offered)
+    if getattr(sys, "frozen", False):
+        ok = offered == ["HEIC", "AVIF"]
+    with tempfile.TemporaryDirectory() as folder:
+        for name, exts in fileio.codec_write_formats():
+            path = os.path.join(folder, "test" + exts[0])
+            try:
+                fileio.save(Document(64, 48), path)
+                back = fileio.load(path)
+                good = (back.w, back.h) == (64, 48)
+            except fileio.FileError as e:
+                print(name, e)
+                good = False
+            print(f"{name}:", "OK" if good else "FAIL")
+            ok = ok and good
+    return ok
 
 
 def app_icon():
