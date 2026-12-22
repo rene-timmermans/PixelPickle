@@ -1402,6 +1402,7 @@ class MainWindow(QMainWindow):
         from PySide6.QtWidgets import QProgressDialog
         files = list(dict.fromkeys(v["files"]))
         done, removed, failed, kept = 0, 0, [], []
+        incomplete = []  # converted, but without the date or location: only remove these after asking
         made = []  # results of this batch: never overwrite those, nor a file that still has to be processed
         prog = QProgressDialog("", tr("Annuleren"), 0, len(files), self)
         prog.setWindowTitle(tr("Batchverwerking"))
@@ -1420,11 +1421,11 @@ class MainWindow(QMainWindow):
             target, n = stem + v["ext"], 2
             while os.path.exists(target) and (not v["overwrite"] or any(same_file(target, p) for p in made + files[k + 1:])):
                 target, n = f"{stem} ({n}){v['ext']}", n + 1
-            errors = []
+            errors, lost = [], []
 
-            def work(source=path, target=target, errors=errors):
+            def work(source=path, target=target, errors=errors, lost=lost):
                 try:
-                    self._convert_file(source, target, v)
+                    lost.append(self._convert_file(source, target, v))
                 except Exception as e:  # noqa: BLE001 - skip a broken file
                     errors.append(str(e))
             thread = threading.Thread(target=work)
@@ -1438,6 +1439,9 @@ class MainWindow(QMainWindow):
             done += 1
             made.append(target)
             if v.get("remove") and not same_file(path, target):
+                if lost[0]:
+                    incomplete.append(path)
+                    continue
                 problem = self._remove_original(path)
                 if problem:
                     kept.append(f"{os.path.basename(path)}: {problem}")
@@ -1445,16 +1449,37 @@ class MainWindow(QMainWindow):
                     removed += 1
         prog.close()
         prog.deleteLater()
+        if incomplete:
+            agreed = QMessageBox.warning(
+                self, APP, tr("Bij {} foto's kon de datum of locatie niet mee naar het nieuwe bestand. Die gegevens staan "
+                              "alleen nog in de originelen.").format(len(incomplete))
+                + "\n\n" + self._name_list(incomplete)
+                + "\n\n" + tr("Deze originelen toch naar de prullenbak verplaatsen?"),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes
+            for path in incomplete:
+                problem = self._remove_original(path) if agreed else tr("Datum of locatie niet meegenomen.")
+                if problem:
+                    kept.append(f"{os.path.basename(path)}: {problem}")
+                else:
+                    removed += 1
         msg = tr("{} bestanden verwerkt.").format(done)
         if removed:
             msg += "\n" + tr("{} originelen naar de prullenbak verplaatst.").format(removed)
         for title, lines in ((tr("Niet gelukt:"), failed), (tr("Originelen behouden:"), kept)):
             if lines:
-                msg += "\n\n" + title + "\n" + "\n".join(lines[:10])
+                msg += "\n\n" + title + "\n" + self._name_list(lines)
         QMessageBox.information(self, APP, msg)
 
     @staticmethod
+    def _name_list(lines):
+        """The first ten lines (paths as just the file name), and how many more there are."""
+        text = "\n".join(os.path.basename(p) if os.path.isabs(p) else p for p in lines[:10])
+        return text + (f"\n… (+{len(lines) - 10})" if len(lines) > 10 else "")
+
+    @staticmethod
     def _convert_file(source, target, v):
+        """Convert one file; returns whether its date or location got lost (only checked when removing originals)."""
         doc = fileio.load(source)
         if v["maxsize"] and max(doc.w, doc.h) > v["maxsize"]:
             s_ = v["maxsize"] / max(doc.w, doc.h)
@@ -1464,6 +1489,8 @@ class MainWindow(QMainWindow):
             back = fileio.load(target)
             if (back.w, back.h) != (doc.w, doc.h):
                 raise fileio.FileError(tr("Het opgeslagen bestand kon niet worden gecontroleerd."))
+            return metadata.lost(doc, back)
+        return False
 
     def _remove_original(self, path):
         """Move a converted original to the trash and close it here; returns why not, or None when done."""

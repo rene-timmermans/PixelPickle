@@ -124,7 +124,8 @@ of start je het met `pixelpickle`.
 
 HEIC en AVIF openen en opslaan (en JPEG XL openen) werkt als je systeem die formaten ondersteunt; PixelPickle toont
 alleen wat bij jou kan. Op Windows, Arch, Debian en Ubuntu 26.04 komen
-HEIC en AVIF vanzelf mee. Op Fedora installeer je voor HEIC `libheif-freeworld` uit RPM Fusion. Het pakket voor Ubuntu 24.04 ondersteunt deze formaten niet.
+HEIC en AVIF vanzelf mee. Op Fedora geldt dat voor AVIF, en voor HEIC als RPM Fusion is ingeschakeld
+(anders installeer je later `libheif-freeworld` daaruit). Het pakket voor Ubuntu 24.04 ondersteunt deze formaten niet.
 
 Elk pakket wordt bij een release automatisch gebouwd, geïnstalleerd en getest op die distributie.
 

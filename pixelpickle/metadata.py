@@ -1,4 +1,6 @@
 """Photo data (EXIF) and color profile (ICC): read when opening, kept with the document, written when saving."""
+import re
+
 from PIL import Image
 
 EXIF_IFD, GPS_IFD, INTEROP_IFD = 0x8769, 0x8825, 0xA005
@@ -52,6 +54,36 @@ def read(im):
     except Exception:
         exif = None
     return exif, rgb_profile(im.info.get("icc_profile"))
+
+
+def unread(path, ext) -> bool:
+    """Whether a file that gave no EXIF does contain it (read through Qt, which does not pass it on)."""
+    try:
+        with open(path, "rb") as f:
+            if ext == ".jxl":
+                return b"Exif" in f.read()
+            if ext in (".heic", ".heif", ".avif"):  # an item of the type Exif in the index (some phones put it last)
+                return re.search(rb"infe.{8}(..)?Exif", f.read(), re.S) is not None
+    except OSError:
+        pass
+    return False
+
+
+def lost(doc, saved) -> bool:
+    """Whether the date or location of doc is missing in the saved file, apart from what the preference leaves out."""
+    if mode() == NONE:
+        return False
+    if doc.exif_unread:
+        return True
+    expected = exif_for(doc)
+    if not expected:
+        return False
+
+    def facts(data):
+        base, ifds = _unpack(data)
+        return {"date": 306 in base or 0x9003 in ifds[EXIF_IFD], "location": bool(ifds[GPS_IFD])}
+    want, got = facts(expected), facts(saved.exif) if saved.exif else {}
+    return any(present and not got.get(k) for k, present in want.items())
 
 
 def exif_for(doc, ext=None):

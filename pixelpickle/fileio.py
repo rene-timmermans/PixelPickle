@@ -111,7 +111,9 @@ def _read_image(path: str):
             exif, icc = metadata.read(im)
             return _pil_to_qimage(ImageOps.exif_transpose(im)), exif, icc
     except Exception:
-        img = QImage(path)
+        reader = QImageReader(path)
+        reader.setAutoTransform(True)  # upright: newer HEIC plugins leave the rotation of the phone to the program
+        img = reader.read()
         if img.isNull():
             return img, None, None
         # Qt does not pass on the EXIF block
@@ -146,6 +148,7 @@ def load(path: str) -> Document:
     doc = Document(img.width(), img.height())
     doc.layers[0].image = img
     doc.exif, doc.icc = exif, icc
+    doc.exif_unread = exif is None and metadata.unread(path, ext)
     if img.hasAlphaChannel() and ops.qimage_to_rgba(img)[..., 3].min() < 255:
         from .document import raster_name
         doc.layers[0].name = raster_name(1)

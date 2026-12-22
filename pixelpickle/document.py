@@ -387,6 +387,7 @@ class Document(QObject):
         self.path = None
         self.exif = None  # photo data and color profile of the opened file (see metadata.py)
         self.icc = None
+        self.exif_unread = False  # the file has photo data that could not be read on this system
         Document._counter += 1
         from .i18n import tr
         self.untitled = tr("Afbeelding{}").format(Document._counter)

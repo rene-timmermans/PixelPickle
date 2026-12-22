@@ -92,13 +92,68 @@ assert [os.path.basename(s.canvas.doc.path) for s in w.mdi.subWindowList()] == [
 docs["a.png"].set_modified(False)
 print("6 No trash, or open with unsaved changes: original kept; otherwise its window closes")
 
+# date and location: the original only goes when they made it into the new file
+from PIL import Image  # noqa: E402
+from pixelpickle import metadata as M  # noqa: E402
+ex = Image.Exif(); ex[306] = "2026:12:22 10:00:00"; ex[M.EXIF_IFD] = {0x9003: "2026:12:22 10:00:00"}
+plain = ex.tobytes(); ex[M.GPS_IFD] = {1: "N", 2: (52.0, 5.0, 30.0)}; located = ex.tobytes()
+
+
+Button = QMessageBox.StandardButton
+asked, answer = [], Button.No
+
+
+def fake_warning(parent, title, text, buttons, default):
+    assert default == Button.No and os.path.exists(path_in_use), "the original must still be there while asking"
+    asked.append(text)
+    return answer
+
+
+QMessageBox.warning = staticmethod(fake_warning)
+
+
+def convert(exif, ext, mode=M.ALL, source="foto.jpg"):
+    global path_in_use
+    asked.clear()
+    d = tempfile.mkdtemp(); path = path_in_use = os.path.join(d, source)
+    Image.new("RGB", (40, 30)).save(path, **({"exif": exif} if exif else {}))
+    w.settings.setValue("exif_mode", mode); w.settings.sync()
+    msg = run([path], ext); w.settings.setValue("exif_mode", M.ALL); w.settings.sync()
+    gone = not os.path.exists(path)
+    assert gone == (trashed == [source]) and gone != ("Datum of locatie" in msg), msg
+    assert not asked or (len(asked) == 1 and source in asked[0])
+    return gone
+
+
+assert convert(located, ".png") and convert(plain, ".tif") and convert(None, ".bmp") and not asked
+assert not convert(located, ".tif") and asked and not convert(plain, ".bmp") and asked
+answer = Button.Yes; assert convert(located, ".tif") and asked and convert(plain, ".bmp") and asked; answer = Button.No
+assert convert(located, ".tif", M.NO_LOCATION) and not asked and convert(located, ".bmp", M.NONE) and not asked
+for reply, left in ((Button.No, 24), (Button.Yes, 12)):  # one question for the whole batch, at the end
+    d = tempfile.mkdtemp(); many = [os.path.join(d, f"f{i:02}.png") for i in range(12)]; asked.clear(); answer = reply
+    for p in many:
+        Image.new("RGB", (9, 9)).save(p, exif=plain)
+    path_in_use = many[0]; msg = run(many, ".bmp")
+    assert len(asked) == 1 and "12" in asked[0] and "(+2)" in asked[0] and len(os.listdir(d)) == left, (asked, os.listdir(d))
+answer = Button.No
+if fileio._pillow_has(".heic", Image.SAVE):
+    assert convert(located, ".jpg", source="foto.heic")
+    d = tempfile.mkdtemp(); path = os.path.join(d, "x.heic"); Image.new("RGB", (64, 64)).save(path, exif=located)
+    assert M.unread(path, ".heic"); Image.new("RGB", (64, 64)).save(path); assert not M.unread(path, ".heic")
+doc = fileio.load(folder("a.png")[1][0]); doc.exif_unread = True
+assert M.lost(doc, doc)
+with open(os.path.join(d, "last.heic"), "wb") as f:  # index at the end of the file, as Samsung phones do
+    f.write(b"\0" * 3000000 + b"infe\x02\0\0\x01\x003\0\0Exif")
+assert M.unread(os.path.join(d, "last.heic"), ".heic")
+print("7 Warning when date or location cannot come along; the original only goes with permission")
+
 # progress: name and number visible, window alive during a slow file, cancel stops after the current file
 real_convert, labels, ticks, in_main = MainWindow._convert_file, [], [], []
 
 
 def slow(source, target, v):
     in_main.append(threading.current_thread() is threading.main_thread())
-    time.sleep(0.3); real_convert(source, target, v)
+    time.sleep(0.3); return real_convert(source, target, v)
 
 
 MainWindow._convert_file = staticmethod(slow)
@@ -123,5 +178,5 @@ left = sorted(os.listdir(d))  # the click can land just before or during the sec
 assert left in (["a.jpg", "b.jpg", "c.png"], ["a.jpg", "b.png", "c.png"]), left
 assert trashed == [n[0] + ".png" for n in left if n.endswith(".jpg")]
 timer.stop()
-print("7 Progress per file, responsive meanwhile, cancel finishes the current file")
+print("8 Progress per file, responsive meanwhile, cancel finishes the current file")
 print("ALL OK")

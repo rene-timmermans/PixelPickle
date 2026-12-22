@@ -87,6 +87,13 @@ w.export_png(); check(os.path.join(tmp, "export.png"), size=(20, 30))
 w.duplicate_image(); assert w.doc() is not d and w.doc().exif == d.exif and w.doc().icc == icc
 print("4 Export, resized dimensions and duplicate")
 
+# the same photo through Qt, when Pillow has no codec for it: upright as well
+real_open = Image.open
+Image.open = lambda *a, **k: (_ for _ in ()).throw(OSError("no codec"))
+via_qt = fileio.load(photo); Image.open = real_open
+assert (via_qt.w, via_qt.h) == (40, 60) and via_qt.icc
+print("  Rotated phone photo is upright through Qt too")
+
 # damaged or oversized data must never prevent opening or saving
 doc.exif = b"Exif\0\0rubbish"; fileio.save(doc, os.path.join(tmp, "stuk.jpg")); assert fileio.load(os.path.join(tmp, "stuk.jpg")).w == 40
 Image.new("RGB", (9, 9)).save(os.path.join(tmp, "stuk2.png"), exif=b"Exif\0\0MM\0*\0\0\xff\xff")
