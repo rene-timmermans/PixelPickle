@@ -32,7 +32,7 @@ jobs:
         include:
           - name: Arch
             image: archlinux:latest
-            setup: pacman -Syu --noconfirm --needed pyside6 python-numpy python-pillow ttf-dejavu qt6-translations
+            setup: pacman -Syu --noconfirm --needed pyside6 python-numpy python-pillow python-pillow-heif ttf-dejavu qt6-translations
           - name: Fedora
             image: fedora:latest
             setup: dnf install -y python3-pyside6 python3-numpy python3-pillow dejavu-sans-fonts qt6-qttranslations findutils

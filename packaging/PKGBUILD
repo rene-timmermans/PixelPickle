@@ -6,11 +6,10 @@ pkgdesc="Photo editor for Linux with a clear, familiar tool layout"
 arch=('any')
 url="https://github.com/rene-timmermans/PixelPickle"
 license=('GPL-3.0-or-later')
-depends=('python' 'pyside6' 'python-numpy' 'python-pillow' 'python-pycups')
+depends=('python' 'pyside6' 'python-numpy' 'python-pillow' 'python-pillow-heif' 'python-pycups')
 optdepends=('noto-fonts: default font for text'
             'noto-fonts-cjk: Chinese characters in the Chinese translation'
             'ttf-dejavu: extra fonts'
-            'python-pillow-heif: open and save HEIC'
             'kimageformats: open JPEG XL'
             'libjxl: JPEG XL support in kimageformats')
 source=("pixelpickle-${pkgver}.tar.gz")
