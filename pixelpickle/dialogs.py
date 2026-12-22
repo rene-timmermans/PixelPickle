@@ -1997,7 +1997,7 @@ class BatchDialog(QDialog):
     def _add(self):
         from PySide6.QtWidgets import QFileDialog
         from . import fileio
-        paths, _ = QFileDialog.getOpenFileNames(self, "Bestanden toevoegen", "", fileio.OPEN_FILTER)
+        paths, _ = QFileDialog.getOpenFileNames(self, "Bestanden toevoegen", "", fileio.open_filter())
         self.list.addItems(paths)
 
     def _browse(self):

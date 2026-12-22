@@ -174,6 +174,9 @@ Arabic (right to left). The language on first launch is English. Choose another 
 
 ## What's new
 
+**1.12.1** Open and Batch Process now show HEIC and HEIF photos by default under All images, and you can drag them
+onto the window as well. This works on systems that can read HEIC.
+
 **1.12.0** The print preview has centimeter rulers above and to the left of the sheet. While you drag or resize,
 the edges of the image light up on them in the accent color, so you see right away where it ends up. Digital
 Camera Noise Removal and One Step Noise Removal compute almost three times as fast, and blurring is a quarter

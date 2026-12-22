@@ -175,6 +175,9 @@ Arabisch (van rechts naar links). Bij de eerste start is de taal Engels. Kies ee
 
 ## Wat er nieuw is
 
+**1.12.1** Openen en Batchverwerking tonen HEIC- en HEIF-foto's nu standaard onder Alle afbeeldingen, en je kunt ze
+ook naar het venster slepen. Dit werkt op systemen die HEIC kunnen lezen.
+
 **1.12.0** De afdrukweergave heeft linialen in centimeters boven en links van het vel. Tijdens het slepen en
 schalen lichten de randen van de afbeelding daarop op in de accentkleur, zodat je direct ziet waar ze uitkomt.
 Grofkorreligheid van digitale camera verwijderen en Eénstaps-grofkorreligheid verwijderen rekenen bijna drie keer

@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 from PIL import Image, ImageOps
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, Qt
-from PySide6.QtGui import QImage, QPainter
+from PySide6.QtGui import QImage, QImageReader, QPainter
 
 from . import imageops as ops
 from .document import BLEND_MODES, Document, Layer, new_image, ranges_active
@@ -21,6 +21,15 @@ SAVE_FILTER = ("OpenRaster met lagen (*.ora);;PNG (*.png);;JPEG (*.jpg *.jpeg);;
                "WebP (*.webp);;GIF (*.gif);;Targa (*.tga);;PspImage (*.pspimage)")
 LAYERED = {".ora", ".pspimage", ".psp"}
 PSP_EXT = {".pspimage", ".psp", ".pspframe", ".psptube", ".pspmask", ".tub", ".msk"}
+# Read through a Qt image plugin that is not installed everywhere, so only offered when present
+QT_PLUGIN_EXT = ("heic", "heif")
+
+
+def open_filter() -> str:
+    """OPEN_FILTER, with the plugin formats this system can read added to the first entry."""
+    supported = {bytes(f).decode() for f in QImageReader.supportedImageFormats()}
+    extra = "".join(f" *.{ext}" for ext in QT_PLUGIN_EXT if ext in supported)
+    return OPEN_FILTER.replace(")", extra + ")", 1)
 
 
 class FileError(Exception):

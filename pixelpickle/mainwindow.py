@@ -1050,7 +1050,7 @@ class MainWindow(QMainWindow):
 
     def file_open(self):
         start = self.settings.value("lastdir", pictures_dir())
-        paths, _ = QFileDialog.getOpenFileNames(self, "Openen", start, fileio.OPEN_FILTER)
+        paths, _ = QFileDialog.getOpenFileNames(self, "Openen", start, fileio.open_filter())
         for p in paths:
             self.open_path(p)
 
@@ -1076,7 +1076,7 @@ class MainWindow(QMainWindow):
     @staticmethod
     def _image_ext():
         import re
-        return {e.lower() for e in re.findall(r"\*\.(\w+)", fileio.OPEN_FILTER.split(";;")[0])}
+        return {e.lower() for e in re.findall(r"\*\.(\w+)", fileio.open_filter().split(";;")[0])}
 
     def _dropped_files(self, mime):
         """Local image files from a drag action (other files and internet addresses are ignored)."""
