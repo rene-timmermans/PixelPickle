@@ -1,12 +1,10 @@
 # Checks the code with flake8 (pyflakes errors only: undefined names, unused imports and the like)
 # and runs the full test suite from tests/ (without a screen) on Arch, Fedora and Windows:
-# on every push to main, on pull requests, by hand, and from the release workflow
-# (the packages are only attached to a release once all tests have passed).
+# on pull requests, by hand, and from the release workflow, which runs on every push to main
+# that changes the program (a release is only published once all tests have passed).
 name: Tests
 
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
   workflow_call:

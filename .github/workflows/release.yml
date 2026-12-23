@@ -1,17 +1,30 @@
-# Builds the installers for Arch, Debian/Ubuntu, Fedora and Windows on every release, installs them in a real
-# environment of that distribution, tests whether PixelPickle starts (--selftest) and attaches them to the release.
-# In addition the full test suite runs (tests.yml); the installers are only attached to the release
-# if all of those pass as well.
+# Builds the installers for Arch, Debian/Ubuntu, Fedora and Windows on every push to main that changes the program,
+# installs them in a real environment of that distribution and tests whether PixelPickle starts (--selftest).
+# In addition the full test suite runs (tests.yml). When everything passes and this version is not released yet,
+# the release is published with docs/releases/<version>.md as its text.
 # Started by hand (Actions > Build packages > Run workflow) it builds and tests without publishing.
 name: Build packages
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - pixelpickle/**
+      - packaging/**
+      - tests/**
+      - tools/**
+      - LICENSE
+      - docs/releases/**
+      - .github/workflows/release.yml
+      - .github/workflows/tests.yml
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   QT_QPA_PLATFORM: offscreen
@@ -28,12 +41,12 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - id: v
         run: echo "version=$(sed -n 's/^__version__ = \"\(.*\)\"/\1/p' pixelpickle/__init__.py)" >> "$GITHUB_OUTPUT"
-      - name: Version must match the release
-        if: github.event_name == 'release'
+      - name: Release text and changelog must be there
         env:
-          TAG: ${{ github.event.release.tag_name }}
           VERSION: ${{ steps.v.outputs.version }}
-        run: test "$TAG" = "v$VERSION"
+        run: |
+          test -s "docs/releases/$VERSION.md"
+          grep -qF "## [$VERSION](" CHANGELOG.md
       - run: tools/make_source_tarball.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: source, path: dist/pixelpickle-*.tar.gz }
@@ -232,27 +245,50 @@ jobs:
             dist/pixelpickle-*-windows-x64.zip
 
   publish:
-    if: github.event_name == 'release'
-    needs: [tests, arch, debian, ubuntu-test, ubuntu-2404, fedora, windows]
+    needs: [source, tests, arch, debian, ubuntu-test, ubuntu-2404, fedora, windows]
+    # Only a push to main publishes, and only a version that is not released yet.
+    # A manual run builds and tests everything without publishing.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      contents: write   # only this job may change the release
-      id-token: write      # signs the proof of origin
-      attestations: write  # stores it with the repository
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      VERSION: ${{ needs.source.outputs.version }}
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with: { path: packages, merge-multiple: true }
-      - name: Attach the installers to the release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.event.release.tag_name }}
+      - id: existing
+        name: Check whether this version is already released
         run: |
-          (cd packages && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
-          ls -la packages
-          cat packages/SHA256SUMS
-          gh release upload "$TAG" packages/* --clobber -R "${{ github.repository }}"
-      # Proof that these files were built by this workflow from this repository. Anyone can check a download with:
-      # gh attestation verify <file> -R rene-timmermans/PixelPickle
-      # Comes last, so that a failure here does not keep the installers off the release.
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with: { subject-path: "packages/*" }
+          tag="v$VERSION"
+          if draft=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [ "$draft" = true ]; then
+              echo "::error::$tag exists as an unfinished draft. Check and remove it, then run again."
+              exit 1
+            fi
+            echo "::notice::$tag is already released; existing tags and downloads stay unchanged."
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'publish=true' >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.existing.outputs.publish == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - if: steps.existing.outputs.publish == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: downloads
+          merge-multiple: true
+      # Anyone can check a download with: gh attestation verify <file> -R rene-timmermans/PixelPickle
+      - if: steps.existing.outputs.publish == 'true'
+        name: Sign build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: downloads/*
+      - if: steps.existing.outputs.publish == 'true'
+        name: Publish the tested packages
+        run: |
+          (cd downloads && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
+          tag="v$VERSION"
+          gh release create "$tag" downloads/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "PixelPickle $VERSION" --notes-file "docs/releases/$VERSION.md" --draft
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest
