@@ -77,7 +77,7 @@ niet hoeft te zoeken.
 - Mengbereiken: bepaal per kanaal waar een laag zichtbaar is, op basis van de laag zelf en van wat
   eronder ligt.
 - Koppelingssets, transparantie vergrendelen en lagen markeren met een kleur; snel lagen tonen of verbergen
-  via Lagen > Beeld.
+  via Lagen → Beeld.
 - Lagengroepen werken als één geheel: verplaatsen, schalen, draaien, spiegelen, uitlijnen, verdelen en
   aanpassingen en effecten op alle lagen in de groep tegelijk.
 
@@ -85,7 +85,7 @@ niet hoeft te zoeken.
 - 142 aanpassingen en effecten met een Vóór/Na voorbeeld waarin je kunt zoomen en schuiven, een
   voorbeeld op de afbeelding zelf en voorinstellingen. Het voorbeeld wordt op volle resolutie berekend en
   is precies gelijk aan het eindresultaat.
-- Effecten zoeken met voorbeelden naast elkaar, en snelle fotocorrecties via Aanpassen > Foto verbeteren.
+- Effecten zoeken met voorbeelden naast elkaar, en snelle fotocorrecties via Aanpassen → Foto verbeteren.
 - Afbeelding: kleurdiepte verminderen, kanalen splitsen en combineren (RGB, HSL, CMYK), berekeningen
   tussen twee afbeeldingen en fotolijsten.
 
@@ -164,12 +164,12 @@ op Ubuntu 24.04, inclusief starten met een X11-scherm. De gebundelde Qt-versie s
 Download `pixelpickle-<versie>-windows-x64-setup.exe` en start het. Je hebt geen beheerdersrechten nodig:
 PixelPickle komt standaard alleen voor jouw account in `%LOCALAPPDATA%\Programs\PixelPickle`; op de eerste
 pagina kun je ook kiezen voor alle gebruikers. Daarna staat PixelPickle in het startmenu en bij
-**Openen met** voor afbeeldingen. Verwijderen gaat via **Instellingen > Apps**.
+**Openen met** voor afbeeldingen. Verwijderen gaat via **Instellingen → Apps**.
 
 Liever zonder installatie? Pak `pixelpickle-<versie>-windows-x64.zip` uit en start `PixelPickle.exe`.
 
 Het programma is (nog) niet digitaal ondertekend. Windows SmartScreen kan daarom bij de eerste start
-waarschuwen; kies dan **Meer informatie > Toch uitvoeren**. Instellingen staan in het register onder
+waarschuwen; kies dan **Meer informatie → Toch uitvoeren**. Instellingen staan in het register onder
 `HKEY_CURRENT_USER\Software\PixelPickle`, eigen penselen, vormen en herstelkopieën in
 `%LOCALAPPDATA%\PixelPickle`.
 
@@ -181,7 +181,7 @@ de zip en de installer. De releaseworkflow installeert de installer als gewone g
 
 PixelPickle is er in het Engels, Nederlands, Duits, Frans, Spaans, Italiaans, Russisch, Chinees en
 Arabisch (van rechts naar links). Bij de eerste start is de taal Engels. Kies een andere taal via
-**File > Preferences > General Program Preferences**; de gebruikershandleiding is er in elke taal.
+**File → Preferences → General Program Preferences**; de gebruikershandleiding is er in elke taal.
 
 ## Wat er nieuw is
 

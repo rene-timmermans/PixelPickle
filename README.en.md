@@ -75,7 +75,7 @@ without having to search.
 - 21 blend modes, opacity, layer groups, mask layers, adjustment layers and vector layers.
 - Vector layers: lines and shapes stay editable while you work on the image (and in .ora files).
 - Blend ranges: control where a layer is visible per channel, based on the layer itself and what lies beneath.
-- Link sets, transparency locking and colour tagging for layers; quickly show or hide layers through Layers > View.
+- Link sets, transparency locking and colour tagging for layers; quickly show or hide layers through Layers → View.
 - Layer groups work as a whole: move, scale, rotate, mirror, align, distribute and apply adjustments
   and effects to every layer in the group at once.
 
@@ -83,7 +83,7 @@ without having to search.
 
 - 142 adjustments and effects with a zoomable, pannable Before/After preview, a preview on the image
   itself and presets. The preview is calculated at full resolution and exactly matches the final result.
-- Browse effects with side-by-side previews, and quick photo corrections through Adjust > Photo Fix.
+- Browse effects with side-by-side previews, and quick photo corrections through Adjust → Photo Fix.
 - Image: reduce colour depth, split and combine channels (RGB, HSL, CMYK), calculations between
   two images and picture frames.
 
@@ -164,12 +164,12 @@ on Ubuntu 24.04, including startup with an X11 display. The bundled Qt version i
 Download `pixelpickle-<version>-windows-x64-setup.exe` and run it. No administrator rights are needed:
 by default PixelPickle is installed for your account only, in `%LOCALAPPDATA%\Programs\PixelPickle`; the first
 page also offers installing for all users. PixelPickle then appears in the Start menu and under **Open with**
-for images. Uninstall it through **Settings > Apps**.
+for images. Uninstall it through **Settings → Apps**.
 
 Prefer not to install? Extract `pixelpickle-<version>-windows-x64.zip` and run `PixelPickle.exe`.
 
 The program is not digitally signed (yet), so Windows SmartScreen may warn on first launch; choose
-**More info > Run anyway**. Settings are stored in the registry under `HKEY_CURRENT_USER\Software\PixelPickle`;
+**More info → Run anyway**. Settings are stored in the registry under `HKEY_CURRENT_USER\Software\PixelPickle`;
 your own brushes, shapes and recovery copies in `%LOCALAPPDATA%\PixelPickle`.
 
 For package builders: `tools\build_windows.ps1` builds the program, the zip and the installer on Windows with
@@ -180,7 +180,7 @@ Python 3.13 and Inno Setup 6. The release workflow installs the installer as a r
 
 PixelPickle is available in English, Dutch, German, French, Spanish, Italian, Russian, Chinese and
 Arabic (right to left). The language on first launch is English. Choose another language through
-**File > Preferences > General Program Preferences**; the user manual is available in every language.
+**File → Preferences → General Program Preferences**; the user manual is available in every language.
 
 ## What's new
 
