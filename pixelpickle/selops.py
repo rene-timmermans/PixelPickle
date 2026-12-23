@@ -14,37 +14,14 @@ def components(b: np.ndarray):
     n = len(r)
     if n == 0:
         return np.zeros((h, w), np.int32), np.zeros(1, np.int64)
-    parent = list(range(n))
-
-    def find(i):
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-    sl, el = s.tolist(), e.tolist()
-    rs = np.searchsorted(r, np.arange(h + 1)).tolist()
-    for row in range(1, h):
-        a0, a1 = rs[row - 1], rs[row]   # runs in the previous row
-        b0, b1 = rs[row], rs[row + 1]   # runs in this row
-        i, j = a0, b0
-        while i < a1 and j < b1:
-            if sl[i] < el[j] and sl[j] < el[i]:  # overlap: same component
-                ri, rj = find(i), find(j)
-                if ri != rj:
-                    parent[rj] = ri
-            if el[i] < el[j]:
-                i += 1
-            else:
-                j += 1
-    roots = np.array([find(i) for i in range(n)])
-    uniq, lab = np.unique(roots, return_inverse=True)
+    uniq, lab = np.unique(ops.run_labels(r, s, e, h, w), return_inverse=True)
     lab = lab + 1
     area = np.zeros(len(uniq) + 1, np.int64)
     np.add.at(area, lab, e - s)
     acc = np.zeros((h, w + 1), np.int32)
     np.add.at(acc, (r, s), lab)
     np.add.at(acc, (r, e), -lab)
-    return np.cumsum(acc, axis=1)[:, :w], area
+    return np.cumsum(acc, axis=1, dtype=np.int32)[:, :w], area
 
 
 def grow_from(sim: np.ndarray, seed: np.ndarray) -> np.ndarray:

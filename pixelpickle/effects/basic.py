@@ -2,7 +2,7 @@ import numpy as np
 """Basisaanpassingen (menu Aanpassen en Afbeelding) die al eerder bestonden."""
 from .. import imageops as ops
 from . import Choice, Int, effect
-from .common import blur_rgba
+from .common import blur_rgba, to_u8
 
 
 @effect(0x8052, "Helderheid/contrast", [Int("brightness", "Helderheid", -255, 255, 0), Int("contrast", "Contrast", -100, 100, 0)])
@@ -54,7 +54,7 @@ def add_noise(a, ctx, amount, kind, mono):
     else:
         n = rng.normal(0, sd, shape)
     out = a.copy()
-    out[..., :3] = np.clip(rgb + n.astype(np.float32), 0, 255)
+    out[..., :3] = np.clip(np.rint(rgb + n.astype(np.float32)), 0, 255)
     return out
 
 
@@ -71,7 +71,7 @@ def _kernel_rgba(a, kernel):
     pm = convolve(pm, kernel)
     al2 = convolve(al, kernel)
     rgb = np.where(al2[..., None] > 1e-6, pm / np.maximum(al2[..., None], 1e-6), 0)
-    return np.dstack([np.clip(rgb, 0, 255), np.clip(al2 * 255, 0, 255)]).astype(np.uint8)
+    return np.dstack([to_u8(rgb), to_u8(al2 * 255)])
 
 
 def _box_rgba(a, radius):
@@ -80,7 +80,7 @@ def _box_rgba(a, radius):
     pm = ops.box_blur(a[..., :3].astype(np.float32) * al, int(radius), passes=1)
     al2 = ops.box_blur(al[..., 0], int(radius), passes=1)[..., None]
     rgb = np.where(al2 > 1e-6, pm / np.maximum(al2, 1e-6), 0)
-    return np.dstack([np.clip(rgb, 0, 255), np.clip(al2[..., 0] * 255, 0, 255)]).astype(np.uint8)
+    return np.dstack([to_u8(rgb), to_u8(al2[..., 0] * 255)])
 
 
 @effect(0x8065, "Gemiddeld", [Int("radius", "Straal", 1, 50, 1)])

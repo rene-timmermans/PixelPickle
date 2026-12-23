@@ -377,3 +377,6 @@ class ObjectRemoverTool(Tool):
 
     def deactivate(self):
         self.drag = None
+
+    def leave_image(self):
+        self.poly, self.src, self.drag, self.cv = [], None, None, None

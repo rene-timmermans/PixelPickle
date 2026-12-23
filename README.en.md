@@ -180,6 +180,9 @@ Arabic (right to left). The language on first launch is English. Choose another 
 
 ## What's new
 
+**1.13.3** PixelPickle now warns before layers, animations or extra pages get lost when saving, closing or using Batch
+Process. The Pen, the airbrush, the Clone Brush and undo also work better in a number of places.
+
 **1.13.2** Security update, recommended for everyone. It also closes several ways in which work could get lost, makes
 effect presets work in every language and needs less memory for large photos.
 

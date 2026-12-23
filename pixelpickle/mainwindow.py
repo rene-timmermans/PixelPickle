@@ -18,7 +18,7 @@ from . import imageops as ops
 from .canvas import Canvas
 from .document import BG_NAMES, Document, Layer, clone_layers, new_image, paint_layer, raster_name, set_transformed
 from .i18n import tr
-from .paths import WINDOWS, frozen, native, pictures_dir, replacing, same_file, shown
+from .paths import WINDOWS, fits, frozen, native, pictures_dir, replacing, same_file, shown
 from .materials import MaterialsPalette
 from .palettes import HistoryPalette, LayersPalette
 from .psplayout import STANDARD_TOOLBAR, TOOLBAR, load_layout
@@ -28,6 +28,7 @@ from .effectdialog import EffectBrowser, EffectDialog
 from . import effects as effects_pkg
 
 APP = "PixelPickle"
+B = QMessageBox.StandardButton
 
 
 def glyph_icon(glyph, enabled=True, size=24):
@@ -719,18 +720,29 @@ class MainWindow(QMainWindow):
             if old is not None:
                 try:
                     old.historyChanged.disconnect(self.update_undo_actions)
+                    old.historyMoving.disconnect(self._before_history)
                 except (RuntimeError, TypeError):
                     pass
             self._active_doc = doc
+            for tool in self.tools.values():
+                tool.leave_image()
             self.layers.set_doc(doc)
             self.history.set_doc(doc)
             if doc is not None:
                 doc.historyChanged.connect(self.update_undo_actions)
+                doc.historyMoving.connect(self._before_history)
         self.update_actions()
         if hasattr(self, "actions_by_id"):
             self._sync_seledit_check()
         if sw is not None:
             self.update_status(sw.canvas)
+
+    def _before_history(self):
+        """An object picked up with the Pen goes back on its layer first; otherwise undo would bring back the original
+        next to it."""
+        for tool in self.tools.values():
+            if getattr(tool, "picked", None) is not None and tool.doc is self._active_doc:
+                tool.commit_pending()
 
     def update_status(self, cv, pt=None):
         if pt is not None:
@@ -1076,7 +1088,15 @@ class MainWindow(QMainWindow):
     def maybe_save(self, doc):
         self.commit_tools(doc)
         if not doc.modified:
-            return True
+            if not doc.layers_at_risk:
+                return True
+            r = QMessageBox.question(
+                self, APP, tr("{} is opgeslagen zonder lagen. Na het sluiten zijn de lagen weg. Ook met lagen bewaren?").format(
+                    shown(doc.title())),
+                QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel)
+            if r == QMessageBox.StandardButton.Save:
+                return self.save_doc(doc, ask=True)
+            return r == QMessageBox.StandardButton.Discard
         r = QMessageBox.question(
             self, APP, f"Wilt u de wijzigingen in {shown(doc.title().rstrip(' *'))} opslaan?",
             QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel)
@@ -1088,7 +1108,16 @@ class MainWindow(QMainWindow):
         dlg = dialogs.NewImageDialog(self, self.fg, self.bg)
         if dlg.exec():
             w, h, c = dlg.result_values()
-            self.add_document(Document(w, h, c))
+            if self._fits(w, h):
+                self.add_document(Document(w, h, c))
+
+    def _fits(self, w, h, layers=1):
+        """Whether an image of this size can exist next to its composite and one undo step; tells when not."""
+        if fits(w, h, layers + 2):
+            return True
+        QMessageBox.warning(self, APP, tr("Een afbeelding van {} × {} pixels past niet in het geheugen van deze "
+                                          "computer.").format(w, h))
+        return False
 
     def file_open(self):
         start = self.settings.value("lastdir", pictures_dir())
@@ -1246,7 +1275,7 @@ class MainWindow(QMainWindow):
         d.push_undo("Naar vorige versie")
         size_changed = (nd.w, nd.h) != (d.w, d.h)
         d.w, d.h, d.layers, d.active, d.channels = nd.w, nd.h, nd.layers, nd.active, nd.channels
-        d.px_per_pt = nd.px_per_pt
+        d.px_per_pt, d.frames, d.flat_saved = nd.px_per_pt, nd.frames, False
         metadata.copy(nd, d)
         d.set_selection(None)
         d.set_modified(False)
@@ -1346,8 +1375,9 @@ class MainWindow(QMainWindow):
         done = []
         for path in paths:
             img = fileio.read_image(path)
-            if not img.isNull():
-                userdata.save_brush(os.path.splitext(os.path.basename(path))[0], userdata.brush_weight_from_image(img))
+            name = os.path.splitext(os.path.basename(path))[0]
+            if not img.isNull() and self._save_own(
+                    "brushes", name, lambda: userdata.save_brush(name, userdata.brush_weight_from_image(img))):
                 done.append(os.path.basename(path))
         if done:
             self.statusBar().showMessage(tr("Penselen geïmporteerd: {}").format(", ".join(done)), 6000)
@@ -1370,8 +1400,8 @@ class MainWindow(QMainWindow):
             img = img.scaled(999, 999, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
         name, ok = QInputDialog.getText(self, tr("Aangepast penseel exporteren"), tr("Naam van het penseel:"),
                                         text=d.title().rstrip(" *").rsplit(".", 1)[0])
-        if ok and name.strip():
-            userdata.save_brush(name, userdata.brush_weight_from_image(img))
+        if ok and name.strip() and self._save_own(
+                "brushes", name, lambda: userdata.save_brush(name, userdata.brush_weight_from_image(img))):
             self.statusBar().showMessage(tr("Penseel bewaard; kies het bij Vorm in de optiebalk van het penseel."), 6000)
             if self.tool is not None:
                 self._build_options(self.tool)
@@ -1423,8 +1453,7 @@ class MainWindow(QMainWindow):
             return
         name, ok = QInputDialog.getText(self, tr("Fotolijst exporteren"), tr("Naam van de lijst:"),
                                         text=d.title().rstrip(" *").rsplit(".", 1)[0])
-        if ok and name.strip():
-            userdata.save_frame(name, img)
+        if ok and name.strip() and self._save_own("frames", name, lambda: userdata.save_frame(name, img)):
             self.statusBar().showMessage(tr("Lijst bewaard; kies hem bij Afbeelding > Fotolijst."), 6000)
 
     def export_shape(self):
@@ -1438,8 +1467,7 @@ class MainWindow(QMainWindow):
             return
         objs = [lay.vector[i] for i in d.vsel] if d.vsel else list(lay.vector)
         name, ok = QInputDialog.getText(self, tr("Vorm exporteren"), tr("Naam van de vorm:"))
-        if ok and name.strip():
-            userdata.save_shape(name, objs)
+        if ok and name.strip() and self._save_own("shapes", name, lambda: userdata.save_shape(name, objs)):
             self.statusBar().showMessage(tr("Vorm bewaard; kies hem bij het gereedschap Basisvormen."), 6000)
 
     def batch_process(self):
@@ -1457,7 +1485,7 @@ class MainWindow(QMainWindow):
         from PySide6.QtWidgets import QProgressDialog
         files = list(dict.fromkeys(v["files"]))
         done, removed, failed, kept = 0, 0, [], []
-        incomplete = []  # converted, but without the date or location: only remove these after asking
+        no_facts, no_parts = [], []  # converted without the date or location, or without all layers and pages: ask first
         made = []  # results of this batch: never overwrite those, nor a file that still has to be processed
         prog = QProgressDialog("", tr("Annuleren"), 0, len(files), self)
         prog.setWindowTitle(tr("Batchverwerking"))
@@ -1495,8 +1523,9 @@ class MainWindow(QMainWindow):
             done += 1
             made.append(target)
             if v.get("remove") and not in_place:
-                if lost[0]:
-                    incomplete.append(path)
+                if any(lost[0]):
+                    for names, missing in zip((no_facts, no_parts), lost[0]):
+                        names.extend([path] if missing else [])
                     continue
                 problem = self._remove_original(path)
                 if problem:
@@ -1505,16 +1534,20 @@ class MainWindow(QMainWindow):
                     removed += 1
         prog.close()
         prog.deleteLater()
-        if incomplete:
-            agreed = QMessageBox.warning(
-                self, APP, tr("Bij {} foto's kon de datum of locatie niet mee naar het nieuwe bestand. Die gegevens staan "
-                              "alleen nog in de originelen.").format(len(incomplete))
-                + "\n\n" + self._name_list(incomplete)
-                + "\n\n" + tr("Deze originelen toch naar de prullenbak verplaatsen?"),
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes
-            for path in incomplete:
-                problem = self._remove_original(path) if agreed else tr("Datum of locatie niet meegenomen.")
+        if no_facts or no_parts:
+            text = ""
+            for names, line in (
+                    (no_facts, tr("Bij {} foto's kon de datum of locatie niet mee naar het nieuwe bestand. Die gegevens staan "
+                                  "alleen nog in de originelen.")),
+                    (no_parts, tr("Bij {} bestanden konden niet alle lagen, beelden of pagina's mee naar het nieuwe bestand. "
+                                  "Die staan alleen nog in de originelen."))):
+                if names:
+                    text += line.format(len(names)) + "\n\n" + self._name_list(names) + "\n\n"
+            agreed = QMessageBox.warning(self, APP, text + tr("Deze originelen toch naar de prullenbak verplaatsen?"),
+                                         B.Yes | B.No, B.No) == B.Yes
+            for path in dict.fromkeys(no_facts + no_parts):
+                problem = self._remove_original(path) if agreed else tr(
+                    "Niet alle lagen, beelden of pagina's meegenomen." if path in no_parts else "Datum of locatie niet meegenomen.")
                 if problem:
                     kept.append(f"{os.path.basename(path)}: {problem}")
                 else:
@@ -1535,8 +1568,12 @@ class MainWindow(QMainWindow):
 
     @staticmethod
     def _convert_file(source, target, v):
-        """Convert one file; returns whether its date or location got lost (only checked when removing originals)."""
+        """Convert one file; returns whether its date or location got lost and whether layers or pages did (only
+        checked when removing originals)."""
         doc = fileio.load(source)
+        reduced = doc.frames > 1 or (len(doc.layers) > 1 and os.path.splitext(target)[1].lower() not in fileio.LAYERED)
+        if reduced and same_file(source, target):
+            raise fileio.FileError(tr("Bevat meer beelden of pagina's; het origineel is niet vervangen."))
         if v["maxsize"] and max(doc.w, doc.h) > v["maxsize"]:
             s_ = v["maxsize"] / max(doc.w, doc.h)
             doc.resize_image(max(1, round(doc.w * s_)), max(1, round(doc.h * s_)))
@@ -1545,8 +1582,8 @@ class MainWindow(QMainWindow):
             back = fileio.load(target)
             if (back.w, back.h) != (doc.w, doc.h):
                 raise fileio.FileError(tr("Het opgeslagen bestand kon niet worden gecontroleerd."))
-            return metadata.lost(doc, back)
-        return False
+            return metadata.lost(doc, back), reduced
+        return False, False
 
     def _remove_original(self, path):
         """Move a converted original to the trash and close it here; returns why not, or None when done."""
@@ -1640,6 +1677,8 @@ class MainWindow(QMainWindow):
                 return False
             if not os.path.splitext(path)[1]:
                 path += "." + flt.split("*.")[1].split(" ")[0].rstrip(")")
+                if not self._may_replace(path):  # the file dialog only knew the name without extension
+                    return False
             path = native(path)
             ext = os.path.splitext(path)[1].lower()
         if ext not in fileio.LAYERED and len(doc.layers) > 1:
@@ -1648,6 +1687,10 @@ class MainWindow(QMainWindow):
                                      "Tip: gebruik .ora om de lagen te bewaren.\n\nDoorgaan?")
             if r != QMessageBox.StandardButton.Yes:
                 return False
+        if doc.frames > 1 and doc.path and same_file(path, doc.path) and QMessageBox.question(self, APP, tr(
+                "Dit bestand bevat {} beelden of pagina's, maar PixelPickle bewaart alleen het getoonde beeld. De andere "
+                "gaan verloren. Toch vervangen?").format(doc.frames), B.Yes | B.No, B.No) != B.Yes:
+            return False
         quality = 90
         if ext in fileio.WITH_QUALITY:
             quality, ok = QInputDialog.getInt(self, "Kwaliteit", "Kwaliteit (1 tot 100):",
@@ -1670,6 +1713,8 @@ class MainWindow(QMainWindow):
         self._add_recent(path)
         if not copy:
             doc.path = path
+            doc.frames = 1
+            doc.flat_saved = ext not in fileio.LAYERED and len(doc.layers) > 1
             doc.set_modified(False)
             doc.titleChanged.emit()
             self.autosaver.cleanup()
@@ -1694,7 +1739,28 @@ class MainWindow(QMainWindow):
         path, _ = QFileDialog.getSaveFileName(self, tr(title), base + ext, f"{ext[1:].upper()} (*{ext})")
         if path and not path.lower().endswith(ext):
             path += ext
+            if not self._may_replace(path):  # the file dialog only knew the name without extension
+                return ""
         return path
+
+    def _may_replace(self, path):
+        """Whether this file may be written: it does not exist yet, or the user agrees to replace it."""
+        return not os.path.exists(path) or QMessageBox.question(
+            self, APP, tr("{} bestaat al. Vervangen?").format(shown(os.path.basename(path))), B.Yes | B.No, B.No) == B.Yes
+
+    def _save_own(self, kind, name, save):
+        """Save a custom brush, shape or frame with save(); asks before replacing one with the same name."""
+        from . import userdata
+        if not self._may_replace(userdata.path_for(kind, name)):
+            return False
+        try:
+            save()
+        except OSError as e:
+            QMessageBox.warning(self, APP, f"Opslaan mislukt:\n{shown(e)}")
+            return False
+        for tool in self.tools.values():  # a replaced brush must not be used from memory
+            tool.__dict__.pop("_tips", None)
+        return True
 
     def export_gif(self):
         d = self.doc()
@@ -1873,7 +1939,7 @@ class MainWindow(QMainWindow):
     def image_resize(self):
         d = self.doc()
         dlg = dialogs.ResizeDialog(self, d.w, d.h)
-        if dlg.exec():
+        if dlg.exec() and self._fits(dlg.w.value(), dlg.h.value(), len(d.layers)):
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
             d.resize_image(dlg.w.value(), dlg.h.value(), dlg.mode.currentIndex() == 0)
             QApplication.restoreOverrideCursor()
@@ -1881,7 +1947,7 @@ class MainWindow(QMainWindow):
     def image_canvas(self):
         d = self.doc()
         dlg = dialogs.CanvasSizeDialog(self, d.w, d.h)
-        if dlg.exec():
+        if dlg.exec() and self._fits(dlg.w.value(), dlg.h.value(), len(d.layers)):
             ox, oy = dlg.offsets()
             d.canvas_size(dlg.w.value(), dlg.h.value(), ox, oy, self.bg)
 
@@ -3276,7 +3342,7 @@ def stretch(a, lo=0.5, hi=99.5):
         ch = a[..., c].astype(np.float32)
         l, h = np.percentile(ch, [lo, hi])
         if h - l > 1:
-            out[..., c] = np.clip((ch - l) * 255 / (h - l), 0, 255)
+            out[..., c] = np.clip(np.rint((ch - l) * 255 / (h - l)), 0, 255)
     return out
 
 
@@ -3288,7 +3354,7 @@ def equalize(a):
     ny = cdf[y]
     ratio = (ny + 1) / (y.astype(np.float32) + 1)
     out = a.copy()
-    out[..., :3] = np.clip(a[..., :3] * ratio[..., None], 0, 255)
+    out[..., :3] = np.clip(np.rint(a[..., :3] * ratio[..., None]), 0, 255)
     return out
 
 

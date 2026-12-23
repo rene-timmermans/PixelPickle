@@ -84,6 +84,16 @@ def _shrink(img, base, get_base):
     return Patch(get_base, r, data), data.nbytes
 
 
+def _extra_bytes(snap: dict, upper: dict) -> int:
+    """Pixels of alpha channels and Pick/Move sources that only this entry still holds. They are kept whole, but
+    they do count for the budget."""
+    def images(s):
+        found = [img for _, img in s.get("channels", [])] + [l.source[0] for l in s["layers"] if l.source is not None]
+        return {i.cacheKey(): i for i in found if isinstance(i, QImage)}
+    above = images(upper).keys() | {l.image.cacheKey() for l in upper["layers"] if isinstance(l.image, QImage)}
+    return sum(i.sizeInBytes() for key, i in images(snap).items() if key not in above)
+
+
 def compress(snap: dict, upper: dict):
     """Keep in snap only what differs from upper, the complete snapshot that comes directly above it.
     Returns {cacheKey of a replaced image: function that gives the same pixels}."""
@@ -103,7 +113,7 @@ def compress(snap: dict, upper: dict):
     snap["sel"], n = _shrink(old, upper.get("sel"), lambda: upper["sel"])
     if snap["sel"] is not old and isinstance(old, QImage):
         replaced[old.cacheKey()] = lambda: snap["sel"]
-    snap["_bytes"] = total + n
+    snap["_bytes"] = total + n + _extra_bytes(snap, upper)
     return replaced
 
 

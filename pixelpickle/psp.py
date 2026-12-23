@@ -397,6 +397,7 @@ class Reader:
         W, H = info["w"], info["h"]
         blank = new_image(W, H)  # groups share it: a copy only takes memory once something is drawn on it
         doc = Document(W, H, None)
+        doc.px_per_pt = self.px_per_point(info)
         out = []
         open_groups = []  # [group layer, layers still expected]
         notes = []
@@ -720,7 +721,7 @@ def save(doc, path):
                 out.append(_block(B_LAYER, info + struct.pack("<IHH", 8, 2, 4) + chans))
     emit(None)
     nlayers = len(out)
-    img = struct.pack("<IiidBHHHIBIiHI", 46, W, H, 72.0, 1, 2, 24, 1, 1 << 24, 0, full,
+    img = struct.pack("<IiidBHHHIBIiHI", 46, W, H, 72.0 * doc.px_per_pt, 1, 2, 24, 1, 1 << 24, 0, full,
                       max(0, nlayers - 1), nlayers, 0x05000001)
     body = bytearray(SIG + struct.pack("<HH", 9, 0))
     body += _block(B_IMAGE, img)

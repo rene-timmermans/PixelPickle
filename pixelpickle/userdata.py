@@ -13,6 +13,8 @@ import numpy as np
 from PySide6.QtCore import QSettings, QStandardPaths, Qt
 from PySide6.QtGui import QImage, QPainterPath
 
+from .paths import replacing
+
 KINDS = {"brushes": "Penselen", "shapes": "Vormen", "frames": "Fotolijsten", "patterns": "Patronen"}
 
 
@@ -41,6 +43,21 @@ def safe_name(name):
     return name or "naamloos"
 
 
+EXT = {"brushes": ".png", "shapes": ".json", "frames": ".png"}
+
+
+def path_for(kind, name):
+    """The file in which a custom brush, shape or frame with this name is kept."""
+    return os.path.join(folder(kind), safe_name(name) + EXT[kind])
+
+
+def _save_image(img: QImage, path):
+    with replacing(path) as tmp:
+        if not img.save(tmp, "PNG"):
+            raise OSError(path)
+    return path
+
+
 def _list(kind, ext):
     d = folder(kind, create=False)
     if not os.path.isdir(d):
@@ -58,9 +75,7 @@ def save_brush(name, weight: np.ndarray):
     g = np.clip(255 - weight * 255, 0, 255).astype(np.uint8)
     g = np.ascontiguousarray(g)
     img = QImage(g.data, g.shape[1], g.shape[0], g.strides[0], QImage.Format.Format_Grayscale8).copy()
-    path = os.path.join(folder("brushes"), safe_name(name) + ".png")
-    img.save(path)
-    return path
+    return _save_image(img, path_for("brushes", name))
 
 
 def brush_weight_from_image(img: QImage) -> np.ndarray:
@@ -109,9 +124,10 @@ def save_shape(name, objs):
     for o in objs:
         for nodes, closed in V.contours(o):
             contours.append({"nodes": [[norm(n[0]), norm(n[1]), norm(n[2])] for n in nodes], "closed": closed})
-    path = os.path.join(folder("shapes"), safe_name(name) + ".json")
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump({"contours": contours, "aspect": w / h}, f)
+    path = path_for("shapes", name)
+    with replacing(path) as tmp:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"contours": contours, "aspect": w / h}, f)
     return path
 
 
@@ -121,15 +137,16 @@ def shape_path(name, x, y, w, h) -> QPainterPath | None:
     p = dict(_list("shapes", ".json")).get(name)
     if not p:
         return None
-    try:
-        data = json.load(open(p, encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
     path = QPainterPath()
     path.setFillRule(Qt.FillRule.OddEvenFill)
-    for c in data.get("contours", []):
-        nodes = [[None if q is None else [x + q[0] * w, y + q[1] * h] for q in n] for n in c["nodes"]]
-        V._add_contour(path, nodes, c.get("closed", False))
+    try:
+        with open(p, encoding="utf-8") as f:
+            data = json.load(f)
+        for c in data.get("contours", []):
+            nodes = [[None if q is None else [x + q[0] * w, y + q[1] * h] for q in n] for n in c["nodes"]]
+            V._add_contour(path, nodes, c.get("closed", False))
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError):  # damaged file
+        return None
     return path
 
 
@@ -139,9 +156,7 @@ def frame_names():
 
 
 def save_frame(name, img: QImage):
-    path = os.path.join(folder("frames"), safe_name(name) + ".png")
-    img.save(path)
-    return path
+    return _save_image(img, path_for("frames", name))
 
 
 def load_frame(name) -> QImage | None:

@@ -279,6 +279,10 @@ class Tool:
     def overlay(self, cv, p): pass
     def key(self, cv, ev): return False
     def deactivate(self): pass
+
+    def leave_image(self):
+        """Another image becomes active: forget what was drawn for the previous one."""
+
     def hover_cursor(self, cv, pt): return None
 
     # Auto-scroll at the edge while dragging (off for tools where that gets in the way)

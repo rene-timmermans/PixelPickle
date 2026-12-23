@@ -1,5 +1,4 @@
 """Pixel operations with NumPy: conversions, fill areas, masks and adjustments."""
-from bisect import bisect_right
 
 import numpy as np
 from PySide6.QtCore import QLineF, QRect
@@ -87,37 +86,42 @@ def similar(rgba: np.ndarray, x: int, y: int, tol: int) -> np.ndarray:
     return d <= tol
 
 
+def run_labels(r, s, e, h, w) -> np.ndarray:
+    """Component number of every horizontal run (row r, columns s up to e, as from _runs) of a mask of h by w;
+    runs that touch vertically belong together. Only arrays, so even noise with millions of runs fits in memory."""
+    width = w + 1
+    row = r.astype(np.int64) * width
+    first = np.searchsorted(row + e, row + width + s, "right")  # runs one row down that end after this one starts
+    count = np.searchsorted(row + s, row + width + e, "left") - first  # ... and start before it ends
+    a = np.repeat(np.arange(len(r)), count)
+    b = np.arange(len(a)) + np.repeat(first - (np.cumsum(count) - count), count)
+    label = np.arange(len(r))
+    while len(a):
+        la, lb = label[a], label[b]
+        open_ = la != lb
+        a, b, la, lb = a[open_], b[open_], la[open_], lb[open_]
+        label[np.maximum(la, lb)] = np.minimum(la, lb)
+        while True:  # follow the references to the end
+            up = label[label]
+            if np.array_equal(up, label):
+                break
+            label = up
+    return label
+
+
 def connected(sim: np.ndarray, x: int, y: int) -> np.ndarray:
     """Fill area (4 neighbors) from (x, y) within the boolean mask sim."""
     h, w = sim.shape
-    out = np.zeros((h, w), bool)
     if not sim[y, x]:
-        return out
+        return np.zeros((h, w), bool)
     r, s, e = _runs(sim)
-    rs = np.searchsorted(r, np.arange(h + 1)).tolist()
-    rl, sl, el = r.tolist(), s.tolist(), e.tolist()
-    lo, hi = rs[y], rs[y + 1]
-    k = bisect_right(el, x, lo, hi)
-    seen = bytearray(len(rl))
-    seen[k] = 1
-    stack = [k]
-    while stack:
-        k = stack.pop()
-        row, a, b = rl[k], sl[k], el[k]
-        for rr in (row - 1, row + 1):
-            if 0 <= rr < h:
-                lo, hi = rs[rr], rs[rr + 1]
-                j = bisect_right(el, a, lo, hi)
-                while j < hi and sl[j] < b:
-                    if not seen[j]:
-                        seen[j] = 1
-                        stack.append(j)
-                    j += 1
-    idx = np.flatnonzero(np.frombuffer(bytes(seen), np.uint8))
+    label = run_labels(r, s, e, h, w)
+    k = np.flatnonzero((r == y) & (s <= x) & (e > x))[0]
+    idx = np.flatnonzero(label == label[k])
     acc = np.zeros((h, w + 1), np.int32)
     np.add.at(acc, (r[idx], s[idx]), 1)
     np.add.at(acc, (r[idx], e[idx]), -1)
-    return np.cumsum(acc, axis=1)[:, :w] > 0
+    return np.cumsum(acc, axis=1, dtype=np.int32)[:, :w] > 0
 
 
 def region_mask(rgba, x, y, tol, contiguous=True) -> np.ndarray:
@@ -195,7 +199,7 @@ def adj_brightness_contrast(a, brightness=0, contrast=0):
     f = (259 * (c + 255)) / (255 * (259 - c))
     rgb = (rgb - 128) * f + 128 + brightness * 2.55
     out = a.copy()
-    out[..., :3] = np.clip(rgb, 0, 255)
+    out[..., :3] = np.clip(np.rint(rgb), 0, 255)
     return out
 
 
@@ -208,7 +212,7 @@ def adj_invert(a):
 def adj_grayscale(a):
     out = a.copy()
     y = a[..., 0] * 0.299 + a[..., 1] * 0.587 + a[..., 2] * 0.114
-    out[..., 0] = out[..., 1] = out[..., 2] = np.clip(y, 0, 255)
+    out[..., 0] = out[..., 1] = out[..., 2] = np.clip(np.rint(y), 0, 255)
     return out
 
 
@@ -219,8 +223,8 @@ def adj_blur(a, radius=2):
     pm = box_blur(pm, int(radius))
     al = box_blur(alpha[..., 0], int(radius))[..., None]
     rgb = np.where(al > 1e-6, pm / np.maximum(al, 1e-6), 0)
-    out[..., :3] = np.clip(rgb, 0, 255)
-    out[..., 3] = np.clip(al[..., 0] * 255, 0, 255)
+    out[..., :3] = np.clip(np.rint(rgb), 0, 255)
+    out[..., 3] = np.clip(np.rint(al[..., 0] * 255), 0, 255)
     return out
 
 
@@ -228,7 +232,7 @@ def adj_sharpen(a, radius=2, amount=100):
     blur = box_blur(a[..., :3].astype(np.float32), int(radius))
     rgb = a[..., :3] + (a[..., :3] - blur) * (amount / 100)
     out = a.copy()
-    out[..., :3] = np.clip(rgb, 0, 255)
+    out[..., :3] = np.clip(np.rint(rgb), 0, 255)
     return out
 
 
@@ -268,7 +272,7 @@ def adj_hsl(a, hue=0, saturation=0, lightness=0):
     s = np.clip(s * (1 + saturation / 100), 0, 1) if saturation <= 0 else np.clip(s + (1 - s) * saturation / 100, 0, 1)
     l = np.clip(l + (lightness / 100) * (1 - l if lightness > 0 else l), 0, 1)
     out = a.copy()
-    out[..., :3] = np.clip(hsl_to_rgb(h, s, l), 0, 255)
+    out[..., :3] = np.clip(np.rint(hsl_to_rgb(h, s, l)), 0, 255)
     return out
 
 
@@ -276,7 +280,7 @@ def adj_colorize(a, hue=0, saturation=50):
     rgb = a[..., :3].astype(np.float32)
     _, _, l = rgb_to_hsl(rgb)
     out = a.copy()
-    out[..., :3] = np.clip(hsl_to_rgb(np.full_like(l, hue / 360), np.full_like(l, saturation / 100), l), 0, 255)
+    out[..., :3] = np.clip(np.rint(hsl_to_rgb(np.full_like(l, hue / 360), np.full_like(l, saturation / 100), l)), 0, 255)
     return out
 
 
@@ -284,14 +288,14 @@ def adj_rgb(a, red=0, green=0, blue=0):
     out = a.astype(np.float32)
     for i, v in enumerate((red, green, blue)):
         out[..., i] = out[..., i] * (1 + v / 100) if v < 0 else out[..., i] + (255 - out[..., i]) * v / 100
-    return np.clip(out, 0, 255).astype(np.uint8)
+    return np.clip(np.rint(out), 0, 255).astype(np.uint8)
 
 
 def adj_levels(a, black=0, white=255, gamma=100):
     rgb = a[..., :3].astype(np.float32)
     rgb = np.clip((rgb - black) / max(1, white - black), 0, 1) ** (100 / max(1, gamma))
     out = a.copy()
-    out[..., :3] = rgb * 255
+    out[..., :3] = np.rint(rgb * 255)
     return out
 
 
@@ -323,7 +327,7 @@ def adj_noise(a, amount=10, mono=0):
     shape = rgb.shape[:2] + ((1,) if mono else (3,))
     rgb = rgb + np.random.normal(0, amount * 2.55, shape).astype(np.float32)
     out = a.copy()
-    out[..., :3] = np.clip(rgb, 0, 255)
+    out[..., :3] = np.clip(np.rint(rgb), 0, 255)
     return out
 
 
@@ -332,7 +336,7 @@ def adj_unsharp(a, radius=2, amount=100, clip=0):
     diff = a[..., :3] - blur
     diff = np.where(np.abs(diff) >= clip, diff, 0)
     out = a.copy()
-    out[..., :3] = np.clip(a[..., :3] + diff * amount / 100, 0, 255)
+    out[..., :3] = np.clip(np.rint(a[..., :3] + diff * amount / 100), 0, 255)
     return out
 
 
@@ -341,7 +345,7 @@ def adj_emboss(a):
     p = np.pad(y, 1, mode='edge')
     e = 128 + (p[2:, 2:] - p[:-2, :-2])
     out = a.copy()
-    out[..., 0] = out[..., 1] = out[..., 2] = np.clip(e, 0, 255)
+    out[..., 0] = out[..., 1] = out[..., 2] = np.clip(np.rint(e), 0, 255)
     return out
 
 

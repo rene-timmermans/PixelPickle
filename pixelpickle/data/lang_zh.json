@@ -2190,5 +2190,12 @@
  "Bij de webpagina hoort de afbeelding {}, maar dat bestand bestaat al. Vervangen?": "网页需要图像 {}，但该文件已存在。要替换吗？",
  "Een bestandsnaam kan geen \"/\" of andere bijzondere tekens bevatten; er is niets hernoemd.": "文件名不能包含“/”或其他特殊字符；未重命名任何文件。",
  "De herstelkopieën verwijderen? Kies Nee om ze te bewaren; PixelPickle vraagt er de volgende keer dan weer naar.": "要删除恢复副本吗？选择“否”可保留它们；PixelPickle 下次会再次询问。",
- "Herstelde afbeelding": "已恢复的图像"
+ "Herstelde afbeelding": "已恢复的图像",
+ "{} bestaat al. Vervangen?": "{} 已存在。要替换吗?",
+ "{} is opgeslagen zonder lagen. Na het sluiten zijn de lagen weg. Ook met lagen bewaren?": "{} 保存时未包含图层。关闭后图层将丢失。是否同时保存带图层的版本?",
+ "Dit bestand bevat {} beelden of pagina's, maar PixelPickle bewaart alleen het getoonde beeld. De andere gaan verloren. Toch vervangen?": "此文件包含 {} 个图像或页面,但 PixelPickle 只保存当前显示的图像。其余的将会丢失。仍要替换吗?",
+ "Bij {} bestanden konden niet alle lagen, beelden of pagina's mee naar het nieuwe bestand. Die staan alleen nog in de originelen.": "有 {} 个文件的图层、图像或页面无法全部带入新文件。这些内容现在只存在于原始文件中。",
+ "Niet alle lagen, beelden of pagina's meegenomen.": "未带入全部图层、图像或页面。",
+ "Bevat meer beelden of pagina's; het origineel is niet vervangen.": "包含更多图像或页面;原始文件未被替换。",
+ "Een afbeelding van {} × {} pixels past niet in het geheugen van deze computer.": "{} × {} 像素的图像超出了此计算机的内存容量。"
 }

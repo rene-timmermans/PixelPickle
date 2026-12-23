@@ -2190,5 +2190,12 @@
  "Bij de webpagina hoort de afbeelding {}, maar dat bestand bestaat al. Vervangen?": "The web page needs the image {}, but that file already exists. Replace it?",
  "Een bestandsnaam kan geen \"/\" of andere bijzondere tekens bevatten; er is niets hernoemd.": "A file name cannot contain \"/\" or other special characters; nothing was renamed.",
  "De herstelkopieën verwijderen? Kies Nee om ze te bewaren; PixelPickle vraagt er de volgende keer dan weer naar.": "Delete the recovery copies? Choose No to keep them; PixelPickle will ask again next time.",
- "Herstelde afbeelding": "Recovered image"
+ "Herstelde afbeelding": "Recovered image",
+ "{} bestaat al. Vervangen?": "{} already exists. Replace it?",
+ "{} is opgeslagen zonder lagen. Na het sluiten zijn de lagen weg. Ook met lagen bewaren?": "{} was saved without layers. The layers will be gone after closing. Save a copy with layers too?",
+ "Dit bestand bevat {} beelden of pagina's, maar PixelPickle bewaart alleen het getoonde beeld. De andere gaan verloren. Toch vervangen?": "This file contains {} images or pages, but PixelPickle only saves the one shown. The others will be lost. Replace it anyway?",
+ "Bij {} bestanden konden niet alle lagen, beelden of pagina's mee naar het nieuwe bestand. Die staan alleen nog in de originelen.": "For {} files not all layers, images or pages could be carried over to the new file. They now only exist in the originals.",
+ "Niet alle lagen, beelden of pagina's meegenomen.": "Not all layers, images or pages carried over.",
+ "Bevat meer beelden of pagina's; het origineel is niet vervangen.": "Contains more images or pages; the original was not replaced.",
+ "Een afbeelding van {} × {} pixels past niet in het geheugen van deze computer.": "An image of {} × {} pixels does not fit in the memory of this computer."
 }

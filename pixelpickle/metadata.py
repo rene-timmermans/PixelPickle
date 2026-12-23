@@ -95,6 +95,7 @@ def exif_for(doc, ext=None):
         base, ifds = _unpack(data)
         if keep == NO_LOCATION:
             ifds.pop(GPS_IFD)
+            ifds[EXIF_IFD].pop(MAKER_NOTE, None)  # some brands repeat the location in there
         for tag, size in ((WIDTH, doc.w), (HEIGHT, doc.h)):  # cropping and resizing change these
             if tag in ifds[EXIF_IFD]:
                 ifds[EXIF_IFD][tag] = size

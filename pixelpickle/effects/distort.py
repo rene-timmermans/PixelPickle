@@ -111,7 +111,7 @@ def displacement(a, ctx, map, strength, scale, edge):
         g = gray(a) * (a[..., 3].astype(np.float32) / 255) / 255
         m1 = blur(g, grain / 4)
         m2 = blur(g.T, grain / 4).T  # same map, for y a slightly different course through the gradient
-        gy, gx = np.gradient(m2)
+        gy, gx = (np.gradient(m2, axis=i) if m2.shape[i] > 1 else np.zeros_like(m2) for i in (0, 1))
         m2 = np.clip(m1 + (gx - gy) * grain, 0, 1)
     else:
         m1 = smooth_noise(h, w, grain, ctx.seed)
@@ -138,7 +138,7 @@ def lens(a, ctx, kind, strength, cx, cy, edge):
         rs = r / (1 + k * r * r)
     elif kind == 1:    # fisheye
         th = k * math.radians(85)
-        rs = r if th < 1e-4 else np.tan(np.minimum(r, 1.5) * th) / math.tan(th)
+        rs = r if th < 1e-4 else np.tan(np.minimum(r * th, math.radians(89))) / math.tan(th)
     else:              # fisheye (spherical): sphere within the inscribed circle
         Rc = max(min(w, h) / 2 / R, 1e-6)
         t = r / Rc
@@ -178,17 +178,19 @@ def pixelate(a, ctx, bw, bh, sym):
     bh = max(1, int(round(bh * ctx.scale)))
     if bw == 1 and bh == 1:
         return a.copy()
-    al = a[..., 3:4].astype(np.float32) / 255
-    src = np.dstack([a[..., :3].astype(np.float32) * al, al * 255]).astype(np.float64)
-    ys, xs = np.arange(0, h, bh), np.arange(0, w, bw)
-    sums = np.add.reduceat(np.add.reduceat(src, ys, axis=0), xs, axis=1)
-    cy = np.diff(np.append(ys, h))[:, None, None]
-    cx = np.diff(np.append(xs, w))[None, :, None]
-    mean = sums / (cy * cx)
-    out = mean[np.arange(h) // bh][:, np.arange(w) // bw]
-    alpha = out[..., 3:4]
-    rgb = np.where(alpha > 1e-3, out[..., :3] / np.maximum(alpha / 255, 1e-6), 0)
-    return np.dstack([to_u8(rgb), to_u8(alpha[..., 0])])
+    xs = np.arange(0, w, bw)
+    cx = np.diff(np.append(xs, w))[:, None]
+    column = np.arange(w) // bw
+    out = np.empty_like(a)
+    for y in range(0, h, bh):  # one row of blocks at a time, so a large photo fits in memory
+        rows = a[y:y + bh]
+        al = rows[..., 3:4].astype(np.float32) / 255
+        src = np.dstack([rows[..., :3].astype(np.float32) * al, al * 255]).sum(axis=0, dtype=np.float64)
+        mean = np.add.reduceat(src, xs, axis=0) / (len(rows) * cx)
+        alpha = mean[:, 3:4]
+        rgb = np.where(alpha > 1e-3, mean[:, :3] / np.maximum(alpha / 255, 1e-6), 0)
+        out[y:y + bh] = np.hstack([to_u8(rgb), to_u8(alpha)])[column]
+    return out
 
 
 @effect(0x818a, "Poolcoördinaten", [Choice("mode", "Omzetting", ["Rechthoekig naar polair", "Polair naar rechthoekig"]),

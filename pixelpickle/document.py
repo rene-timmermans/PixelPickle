@@ -370,6 +370,7 @@ class Document(QObject):
     selectionChanged = Signal()
     sizeChanged = Signal()
     historyChanged = Signal()
+    historyMoving = Signal()       # just before undo, redo or a jump in the history
     titleChanged = Signal()
 
     _counter = 0
@@ -388,6 +389,8 @@ class Document(QObject):
         self.exif = None  # photo data and color profile of the opened file (see metadata.py)
         self.icc = None
         self.exif_unread = False  # the file has photo data that could not be read on this system
+        self.frames = 1           # images or pages in the opened file; only the first one is loaded
+        self.flat_saved = False   # last saved in a format without layers
         Document._counter += 1
         from .i18n import tr
         self.untitled = tr("Afbeelding{}").format(Document._counter)
@@ -420,6 +423,11 @@ class Document(QObject):
         if v != self._modified:
             self._modified = v
             self.titleChanged.emit()
+
+    @property
+    def layers_at_risk(self):
+        """Saved, but the layers only exist here."""
+        return self.flat_saved and len(self.layers) > 1
 
     def layer(self) -> Layer:
         return self.layers[self.active]
@@ -470,6 +478,7 @@ class Document(QObject):
     def undo(self):
         if not self.undo_stack:
             return
+        self.historyMoving.emit()
         label, s = history.pop(self.undo_stack)
         history.push(self.redo_stack, (label, self.snapshot()))
         self.restore(s)
@@ -482,6 +491,7 @@ class Document(QObject):
         n = len(self.undo_stack)
         if k == n or k < 0 or k > n + len(self.redo_stack):
             return
+        self.historyMoving.emit()
         cur = self.snapshot()
         if k < n:  # undo: every intermediate state goes on the redo stack
             for _ in range(n - k):
@@ -500,6 +510,7 @@ class Document(QObject):
     def redo(self):
         if not self.redo_stack:
             return
+        self.historyMoving.emit()
         label, s = history.pop(self.redo_stack)
         history.push(self.undo_stack, (label, self.snapshot()))
         self.restore(s)

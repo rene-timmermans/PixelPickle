@@ -181,6 +181,9 @@ Arabisch (van rechts naar links). Bij de eerste start is de taal Engels. Kies ee
 
 ## Wat er nieuw is
 
+**1.13.3** PixelPickle waarschuwt nu voordat lagen, animaties of extra pagina's verloren gaan bij opslaan, sluiten of
+Batchverwerking. Ook werken de Pen, de airbrush, Klonen en ongedaan maken op een aantal punten beter.
+
 **1.13.2** Beveiligingsupdate, aangeraden voor iedereen. Ook gaat er op allerlei plekken geen werk meer verloren, werken
 voorinstellingen van effecten in elke taal en hebben grote foto's minder geheugen nodig.
 

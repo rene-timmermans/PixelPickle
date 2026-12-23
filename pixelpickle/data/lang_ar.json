@@ -2190,5 +2190,12 @@
  "Bij de webpagina hoort de afbeelding {}, maar dat bestand bestaat al. Vervangen?": "تحتاج صفحة الويب إلى الصورة {}، لكن هذا الملف موجود بالفعل. هل تريد استبداله؟",
  "Een bestandsnaam kan geen \"/\" of andere bijzondere tekens bevatten; er is niets hernoemd.": "لا يمكن أن يحتوي اسم الملف على \"/\" أو رموز خاصة أخرى؛ لم تتم إعادة تسمية أي ملف.",
  "De herstelkopieën verwijderen? Kies Nee om ze te bewaren; PixelPickle vraagt er de volgende keer dan weer naar.": "هل تريد حذف نسخ الاسترداد؟ اختر لا للاحتفاظ بها؛ وسيسألك PixelPickle مرة أخرى في المرة القادمة.",
- "Herstelde afbeelding": "صورة مستردة"
+ "Herstelde afbeelding": "صورة مستردة",
+ "{} bestaat al. Vervangen?": "{} موجود بالفعل. هل تريد استبداله؟",
+ "{} is opgeslagen zonder lagen. Na het sluiten zijn de lagen weg. Ook met lagen bewaren?": "تم حفظ {} بدون طبقات. ستفقد الطبقات بعد الإغلاق. هل تريد الحفظ مع الطبقات أيضًا؟",
+ "Dit bestand bevat {} beelden of pagina's, maar PixelPickle bewaart alleen het getoonde beeld. De andere gaan verloren. Toch vervangen?": "يحتوي هذا الملف على {} من الصور أو الصفحات، لكن PixelPickle يحفظ الصورة المعروضة فقط. ستفقد البقية. هل تريد الاستبدال على أي حال؟",
+ "Bij {} bestanden konden niet alle lagen, beelden of pagina's mee naar het nieuwe bestand. Die staan alleen nog in de originelen.": "تعذر نقل جميع الطبقات أو الصور أو الصفحات إلى الملف الجديد في {} من الملفات. هذه البيانات موجودة الآن في الملفات الأصلية فقط.",
+ "Niet alle lagen, beelden of pagina's meegenomen.": "لم تُنقل جميع الطبقات أو الصور أو الصفحات.",
+ "Bevat meer beelden of pagina's; het origineel is niet vervangen.": "يحتوي على صور أو صفحات أخرى؛ لم يُستبدل الأصل.",
+ "Een afbeelding van {} × {} pixels past niet in het geheugen van deze computer.": "صورة بحجم {} × {} بكسل لا تتسع لها ذاكرة هذا الحاسوب."
 }

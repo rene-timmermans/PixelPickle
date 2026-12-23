@@ -144,21 +144,33 @@ def read_image(path: str) -> QImage:
 
 
 def _read_image(path: str):
-    """(image, exif, icc)"""
+    """(image, exif, icc, number of images or pages in the file)"""
     try:
         with _open_pillow(path) as im:
             exif, icc = metadata.read(im)
-            return _pil_to_qimage(ImageOps.exif_transpose(im)), exif, icc
+            return _pil_to_qimage(ImageOps.exif_transpose(im)), exif, icc, _frames(im)
     except Exception:
         reader = QImageReader(path)
         if bytes(reader.format()).lower() in QT_BLOCKED:
-            return QImage(), None, None
+            return QImage(), None, None, 1
         reader.setAutoTransform(True)  # upright: newer HEIC plugins leave the rotation of the phone to the program
         img = reader.read()
         if img.isNull():
-            return img, None, None
+            return img, None, None, 1
         # Qt does not pass on the EXIF block
-        return img.convertToFormat(ops.FMT), None, metadata.rgb_profile(bytes(img.colorSpace().iccProfile()))
+        frames = reader.imageCount() if reader.supportsAnimation() else 1
+        return img.convertToFormat(ops.FMT), None, metadata.rgb_profile(bytes(img.colorSpace().iccProfile())), max(1, frames)
+
+
+def _frames(im) -> int:
+    """Number of images or pages in an opened file. The second image in a photo from a phone (MPO) is only a preview
+    or brightness map, so that one does not count."""
+    if im.format == "MPO":
+        return 1
+    try:
+        return max(1, int(getattr(im, "n_frames", 1)))
+    except Exception:  # damaged after the first image
+        return 1
 
 
 def _save_with_qt(arr, path, ext, quality, icc=None):
@@ -187,14 +199,14 @@ def load(path: str) -> Document:
             return psp.load(path)
         except psp.PspError as e:
             raise FileError(str(e))
-    img, exif, icc = _read_image(path)
+    img, exif, icc, frames = _read_image(path)
     if img.isNull():
         if ext in CODEC_READ and not can_read(ext):
             raise FileError(_no_codec(ext))
         raise FileError(f"Kan {os.path.basename(path)} niet openen.")
     doc = Document(img.width(), img.height())
     doc.layers[0].image = img
-    doc.exif, doc.icc = exif, icc
+    doc.exif, doc.icc, doc.frames = exif, icc, frames
     doc.exif_unread = exif is None and metadata.unread(path, ext)
     if img.hasAlphaChannel() and ops.qimage_to_rgba(img)[..., 3].min() < 255:
         from .document import raster_name

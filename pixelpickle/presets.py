@@ -6,6 +6,7 @@ A preset is named  Preset_<Command>_<Name>.PspScript  and contains a function th
 dictionary. We read it with 'ast'; App.Constants.X.Y becomes the text "Y"."""
 import ast
 import glob
+import math
 import os
 import re
 
@@ -78,6 +79,11 @@ TOOL_KEYS = {"size": "size", "hardness": "hardness", "step": "step", "density": 
              "contiguous": "contiguous", "rate": "rate", "aligned": "clone_aligned"}
 
 
+# what the option bar allows for them
+LIMITS = {"size": (1, 999), "hardness": (0, 100), "step": (1, 200), "density": (1, 100), "thickness": (1, 100),
+          "rotation": (0, 359), "opacity": (1, 100), "tolerance": (0, 200), "feather": (0, 200), "rate": (0, 50)}
+
+
 def _norm(k):
     return re.sub(r"[^a-z0-9]", "", k.lower())
 
@@ -133,7 +139,10 @@ def scan(dirs=None):
     out = {}
     for d in dirs or _default_dirs():
         for path in sorted(glob.glob(os.path.join(glob.escape(d), "Preset_*.PspScript"))):
-            r = parse(path)
+            try:
+                r = parse(path)
+            except Exception:  # noqa: BLE001 - one damaged file does not hide the others
+                continue
             if r and r[0] in KIND_TO_CID:
                 kind, name, flat = r
                 if name.lower().startswith("last applied") or name.lower() == "standaardwaarden":
@@ -148,8 +157,9 @@ def to_tool_opts(flat):
         v = flat.get(k)
         if isinstance(v, bool):
             o[ours] = v
-        elif isinstance(v, (int, float)):
-            o[ours] = int(round(v))
+        elif ours in LIMITS and _numeric(v):
+            lo, hi = LIMITS[ours]
+            o[ours] = int(min(hi, max(lo, round(v))))
     if flat.get("shape") in ("Round", "Square"):
         o["brush_shape"] = 0 if flat["shape"] == "Round" else 1
     if flat.get("blendmode") in PSP_BLEND:
@@ -164,7 +174,7 @@ META = {"autoactionmode", "executionmode", "randomseed", "autoproof", "previewvi
 
 
 def _numeric(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
 def to_effect_params(eff, flat):
@@ -196,7 +206,7 @@ def to_effect_params(eff, flat):
         elif t == "choice" and _numeric(v) and 0 <= v < len(_all_options(p)):
             out[p["key"]] = int(v)
         elif t == "color" and isinstance(v, (list, tuple)) and len(v) >= 3 and all(_numeric(c) for c in v[:3]):
-            out[p["key"]] = tuple(int(c) for c in v[:3])
+            out[p["key"]] = tuple(int(min(255, max(0, c))) for c in v[:3])
         else:
             continue
         used.add(k)

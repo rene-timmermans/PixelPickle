@@ -2190,5 +2190,12 @@
  "Bij de webpagina hoort de afbeelding {}, maar dat bestand bestaat al. Vervangen?": "La pagina web usa l'immagine {}, ma quel file esiste già. Sostituirlo?",
  "Een bestandsnaam kan geen \"/\" of andere bijzondere tekens bevatten; er is niets hernoemd.": "Un nome di file non può contenere \"/\" o altri caratteri speciali; nessun file è stato rinominato.",
  "De herstelkopieën verwijderen? Kies Nee om ze te bewaren; PixelPickle vraagt er de volgende keer dan weer naar.": "Eliminare le copie di recupero? Scegli No per conservarle; PixelPickle lo chiederà di nuovo la prossima volta.",
- "Herstelde afbeelding": "Immagine recuperata"
+ "Herstelde afbeelding": "Immagine recuperata",
+ "{} bestaat al. Vervangen?": "{} esiste già. Sostituirlo?",
+ "{} is opgeslagen zonder lagen. Na het sluiten zijn de lagen weg. Ook met lagen bewaren?": "{} è stato salvato senza livelli. Dopo la chiusura i livelli andranno persi. Salvare anche con i livelli?",
+ "Dit bestand bevat {} beelden of pagina's, maar PixelPickle bewaart alleen het getoonde beeld. De andere gaan verloren. Toch vervangen?": "Questo file contiene {} immagini o pagine, ma PixelPickle salva solo quella mostrata. Le altre andranno perse. Sostituirlo comunque?",
+ "Bij {} bestanden konden niet alle lagen, beelden of pagina's mee naar het nieuwe bestand. Die staan alleen nog in de originelen.": "Per {} file non è stato possibile riportare tutti i livelli, le immagini o le pagine nel nuovo file. Ora si trovano solo negli originali.",
+ "Niet alle lagen, beelden of pagina's meegenomen.": "Non tutti i livelli, le immagini o le pagine sono stati riportati.",
+ "Bevat meer beelden of pagina's; het origineel is niet vervangen.": "Contiene altre immagini o pagine; l'originale non è stato sostituito.",
+ "Een afbeelding van {} × {} pixels past niet in het geheugen van deze computer.": "Un'immagine di {} × {} pixel non entra nella memoria di questo computer."
 }

@@ -158,6 +158,12 @@ class StrokeTool(Tool):
         self.end(cv)
         (self.cv or cv).doc.structureChanged.emit()
 
+    def deactivate(self):
+        if self.active:  # the release of the mouse button will go to another tool or image
+            self.release(self.cv, self.prev, None)
+
+    leave_image = deactivate
+
     def line(self, cv, a, b):
         spacing = max(0.5, self.o["size"] * self.o["step"] / 100)
         dx, dy = b.x() - a.x(), b.y() - a.y()

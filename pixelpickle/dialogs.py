@@ -18,7 +18,7 @@ def exec_live(dlg, main):
     Returns the result like exec()."""
     import types
     from PySide6.QtCore import QEvent, QEventLoop, QObject
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QDockWidget, QToolBar
     if isinstance(QDialog.exec, types.FunctionType):  # tests replace exec(), so use that when present
         return dlg.exec()
     blocked = {QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease, QEvent.Type.MouseButtonDblClick,
@@ -28,8 +28,11 @@ def exec_live(dlg, main):
     class _Guard(QObject):
         def eventFilter(self, obj, ev):
             t = ev.type()
-            if isinstance(obj, QWidget) and obj.window() is main:
+            top = obj.window() if isinstance(obj, QWidget) else None
+            if top is not None and (top is main or isinstance(top, (QDockWidget, QToolBar))):  # also floating palettes
                 if t in blocked:
+                    if t == QEvent.Type.ShortcutOverride:  # accepted: the key is not used as a shortcut either
+                        ev.accept()
                     if t == QEvent.Type.MouseButtonPress:  # click in the main window: bring the window to the front
                         dlg.raise_()
                         dlg.activateWindow()

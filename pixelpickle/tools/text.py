@@ -109,6 +109,8 @@ class TextTool(Tool):
             d.add_layer(layer, label="Tekst")
             self.layer, self.new = layer, True
             self.orig = None
+        self.step = d.undo_stack[-1][1]
+        if self.new:
             remember = self.main.settings.value("remember_text") == "true"
             text = self.main.settings.value("last_text", "") if remember else ""
         d.structureChanged.emit()
@@ -118,11 +120,18 @@ class TextTool(Tool):
         self.dlg.show()
         self.refresh()
 
+    def _find_layer(self):
+        """The text layer as it is in the image now (undo replaces the layer objects), or None when it is gone."""
+        found = next((l for l in self.cv.doc.layers if self.layer is not None and l.uid == self.layer.uid), None)
+        self.layer = found or self.layer
+        return found
+
     def refresh(self):
         if self.dlg is None or self.layer is None:
             return
         from ..textlayer import new_text
         d = self.cv.doc
+        self._find_layer()
         old = self.layer.text
         t = new_text(self.dlg.text(), self.anchor[0], self.anchor[1], self.o, self.main.fg, self.main.bg,
                      self.main.fg_none, self.main.bg_none, self.main.material(True), self.main.material(False))
@@ -162,18 +171,33 @@ class TextTool(Tool):
         if self.dlg.remember():
             self.main.settings.setValue("last_text", text)
         self.dlg = None
+        present = self._find_layer() is not None
         layer, self.layer = self.layer, None
+        own_step = bool(d.undo_stack) and d.undo_stack[-1][1] is self.step  # nothing else happened meanwhile
+        self.step = None
         if result and text.strip():
+            if not present:  # removed or undone meanwhile
+                d.add_layer(layer, label="Tekst")
             layer.name = text.strip().split("\n")[0][:30]
             d.structureChanged.emit()
-        elif self.new:  # nothing entered: remove the new layer again
+        elif not present:
+            pass
+        elif self.new and own_step:  # nothing entered: remove the new layer again
             d.undo()
             d.redo_stack.clear()
             d.historyChanged.emit()
-        else:  # editing cancelled: restore old text
+        elif self.new and len(d.layers) > 1:  # keep the other changes: only take out the layer
+            d.push_undo("Tekst")
+            keep = d.layer()
+            d.layers.remove(layer)
+            d.active = d.layers.index(keep) if keep in d.layers else min(d.active, len(d.layers) - 1)
+            d.structureChanged.emit()
+            d.changed.emit(QRect())
+        elif self.orig is not None:  # editing cancelled: restore old text
             layer.text = self.orig
             d.render_text(layer)
-            d.drop_last_undo()
+            if own_step:
+                d.drop_last_undo()
             d.changed.emit(QRect())
             d.structureChanged.emit()
         self.cv.update()

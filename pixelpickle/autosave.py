@@ -96,7 +96,7 @@ class AutoSaver(QObject):
         """Store modified images; remove copies of saved or closed images."""
         docs = self._docs()
         for d in docs.values():
-            if d.modified:
+            if d.modified or d.layers_at_risk:
                 self.store(d)
         self.cleanup(docs)
 
@@ -124,7 +124,7 @@ class AutoSaver(QObject):
     def cleanup(self, docs=None):
         docs = self._docs() if docs is None else docs
         for key, (k, d) in list(self.saved.items()):
-            if key not in docs or docs[key] is not d or not d.modified:
+            if key not in docs or docs[key] is not d or not (d.modified or d.layers_at_risk):
                 self._remove(k)
                 del self.saved[key]
 

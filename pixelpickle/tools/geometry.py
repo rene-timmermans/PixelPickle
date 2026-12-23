@@ -48,6 +48,9 @@ class StraightenTool(Tool):
     def double_click(self, cv, pt, ev):
         self.apply(cv)
 
+    def leave_image(self):
+        self.a = self.b = self.drag = None
+
     def angle(self):
         dx, dy = self.b.x() - self.a.x(), self.b.y() - self.a.y()
         ang = math.degrees(math.atan2(dy, dx))
@@ -630,3 +633,10 @@ class CropTool(Tool):
         self.r = None
         self.drag = None
         self._hide_bars()
+
+    def leave_image(self):
+        self.deactivate()
+        try:
+            self._to_spins()
+        except RuntimeError:  # the option bar of another tool is showing
+            pass

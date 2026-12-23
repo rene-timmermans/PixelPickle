@@ -114,6 +114,8 @@ class ScratchRemoverTool(Tool):
     def deactivate(self):
         self.a = self.b = None
 
+    leave_image = deactivate
+
 
 # ---------------------------------------------------------------- pixel brushes
 class PixelBrush(StrokeTool):
@@ -173,9 +175,7 @@ class PixelBrush(StrokeTool):
                 return
             wm = np.maximum(self.wmax[r.y():r.bottom() + 1, r.x():r.right() + 1], w)
             self.wmax[r.y():r.bottom() + 1, r.x():r.right() + 1] = wm
-            out = base + (new - base) * wm[..., None]
-            if self.keep_alpha:
-                out[..., 3] = base[..., 3]
+            out = self._mix(base, new, wm[..., None])
             paint_layer(layer, r, ops.rgba_to_qimage(np.clip(np.rint(out), 0, 255)), d.sel)
             self.dirty = self.dirty.united(r)
             return
@@ -185,11 +185,21 @@ class PixelBrush(StrokeTool):
             return
         if self.snapshot:  # "Doorlopend" (Continuous): builds up gradually with each stamp
             w = w * 0.25
-        out = arr + (new - arr) * w[..., None]
-        if self.keep_alpha:
-            out[..., 3] = arr[..., 3]
+        out = self._mix(arr, new, w[..., None])
         paint_layer(layer, r, ops.rgba_to_qimage(np.clip(np.rint(out), 0, 255)), d.sel)
         self.dirty = self.dirty.united(r)
+
+    def _mix(self, old, new, w):
+        """From old to new by weight w (0..1)."""
+        if self.keep_alpha:
+            out = old + (new - old) * w
+            out[..., 3] = old[..., 3]
+            return out
+        # the opacity changes too: weigh the colors by it, so the color of a transparent pixel does not show
+        a0, a1 = old[..., 3:4] * (1 - w), new[..., 3:4] * w
+        alpha = a0 + a1
+        rgb = (old[..., :3] * a0 + new[..., :3] * a1) / np.maximum(alpha, 1e-6)
+        return np.concatenate([np.where(alpha > 1e-6, rgb, old[..., :3]), alpha], axis=-1)
 
     def op(self, arr, r, full, c):
         return None
@@ -280,7 +290,9 @@ class SoftenTool(PixelBrush):
     sharpen = False
 
     def op(self, a, *_):
-        blur = ops.box_blur(a, 1, passes=1)
+        al = a[..., 3:4]
+        weight = ops.box_blur(al, 1, passes=1)  # transparent neighbors do not count
+        blur = np.where(weight > 1e-6, ops.box_blur(a * al, 1, passes=1) / np.maximum(weight, 1e-6), a)
         if self.sharpen != self.right:
             out = a + (a - blur) * 1.0
             out[..., 3] = a[..., 3]
@@ -470,7 +482,12 @@ class CloneTool(PixelBrush):
             return None
         sr = r.translated(round(self.offset.x()), round(self.offset.y()))
         src = ops.qimage_to_rgba(self.src_img.copy(sr)).astype(np.float32)
-        return src
+        have = sr.intersected(self.src_img.rect()).translated(-sr.topLeft())
+        out = a.astype(np.float32)  # nothing to clone beyond the edge of the source: leave that as it is
+        if not have.isEmpty():
+            part = (slice(have.top(), have.bottom() + 1), slice(have.left(), have.right() + 1))
+            out[part] = src[part]
+        return out
 
     def overlay(self, cv, p):
         super().overlay(cv, p)

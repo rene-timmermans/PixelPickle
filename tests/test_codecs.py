@@ -50,7 +50,7 @@ heic = os.path.join(tmp, "foto.heic")
 with open(heic, "wb") as f:
     f.write(b"\0\0\0\x18ftypheic")
 release, read = fileio.platform.freedesktop_os_release, fileio._read_image
-fileio._read_image = lambda path: (QImage(), None, None)
+fileio._read_image = lambda path: (QImage(), None, None, 1)
 for info, ext, packages in (({"ID": "ubuntu", "ID_LIKE": "debian"}, ".heic", "kimageformat6-plugins"),
                             ({"ID": "debian"}, ".avif", "kimageformat6-plugins"),
                             ({"ID": "fedora"}, ".heic", "kf6-kimageformats + libheif-freeworld (RPM Fusion)"),
@@ -136,6 +136,7 @@ for name, exts in fileio.codec_write_formats():
     QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: (path, ""))
     QFileDialog.getOpenFileNames = staticmethod(lambda *a, **k: ([path], ""))
     w.load_mask(); assert doc.layer().kind == "mask"
+    QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes)  # replaces the previous "foto"
     w.import_brush(); assert "foto" in userdata.brush_names()
     out = os.path.join(tmp, "uit" + name); os.makedirs(out)
     dialogs.BatchDialog.exec = lambda self: QDialog.DialogCode.Accepted

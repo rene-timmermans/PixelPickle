@@ -174,6 +174,7 @@ def clean_up():
             top.close()
     for sw in list(w.mdi.subWindowList()):
         sw.canvas.doc.set_modified(False)
+        sw.canvas.doc.flat_saved = False  # no question about layers when closing
         sw.close()
     app.processEvents()
     QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
