@@ -19,7 +19,7 @@ from pixelpickle import printpreview as pp  # noqa: E402
 from pixelpickle.document import Document  # noqa: E402
 from pixelpickle.mainwindow import MainWindow  # noqa: E402
 from pixelpickle import printsettings  # noqa: E402
-from pixelpickle.printdriver import ppd_options, queue_options  # noqa: E402
+from pixelpickle.printdriver import name_media, ppd_options, queue_options  # noqa: E402
 from pixelpickle.printsettings import PrintColors, apply_driver_options  # noqa: E402
 
 tmp = tempfile.mkdtemp()
@@ -294,6 +294,34 @@ cups = SimpleNamespace(Connection=lambda: server, IPPError=RuntimeError, HTTPErr
 with patch.dict(sys.modules, {"cups": cups}):
     ipp_options = queue_options("Office")
 assert [key for key, _, _, _ in ipp_options] == ["media-type", "print-quality", "printer-resolution"]
+# A driverless queue names its papers by code; the names come from the printer, or else in English from the PPD.
+ppd_text = """*cupsStringsURI: "http://printer/strings/en.txt"
+*cupsStringsURI nl: "http://printer/strings/nl.txt"
+*MediaType Com.vendor.gloss: "<</MediaType(Com.vendor.gloss)>>setpagedevice"
+*en_US.MediaType Com.vendor.gloss/Glossy Paper: ""
+*en_US.MediaType Com.vendor.0780/Iron-on Transfers: ""
+*en_US.MediaType Stationery/Stationery: ""
+"""
+codes = ["Com.vendor.gloss", "Com.vendor.0780", "Stationery", "PhotographicGlossy", "Auto"]
+raw = [("MediaType", "Media Type", [(c, c) for c in codes] + [("Eigen naam", "Com.vendor.own")], "Stationery"),
+       ("cupsPrintQuality", "cupsPrintQuality", [(c, c) for c in ("Draft", "Normal", "High")], "Normal")]
+printdriver = sys.modules["pixelpickle.printdriver"]
+for lang, reply, expected in (("nl", '"media-type.com.vendor.gloss" = "Glans \\"A\\"";\r\n', ['Glans "A"', "Iron-on Transfers"]),
+                              ("nl", "", ["Glossy Paper", "Iron-on Transfers"]),
+                              ("fr", None, ["Glossy Paper", "Iron-on Transfers"])):
+    with patch.object(printdriver, "fetch_strings", return_value=reply) as fetch:
+        named = name_media(raw, ppd_text, lang)
+    assert fetch.called == (reply is not None)
+    assert [text for text, _ in named[0][2]] == expected + codes[2:] + ["Eigen naam"], named
+    assert [value for _, value in named[0][2]] == [value for _, value in raw[0][2]], "the job keeps the driver's codes"
+advanced = pp.AdvancedPrintDialog(dlg, dlg.setup, PrintColors(), {}, False)
+advanced._show_options(named)
+media, quality = advanced.boxes["MediaType"], advanced.boxes["cupsPrintQuality"]
+assert [media.itemText(i) for i in range(3, 6)] == ["Gewoon papier", "Glanzend fotopapier", "Automatisch"]
+assert [quality.itemText(i) for i in range(1, 4)] == ["Conceptkwaliteit", "Normaal", "Hoog"]
+media.setCurrentText("Glossy Paper")
+assert advanced.options() == {"MediaType": "Com.vendor.gloss"}
+advanced.deleteLater()
 printer = SimpleNamespace(info=SimpleNamespace(supportedResolutions=lambda: [600, 300, 600]), printer_name="Laser")
 with patch.object(printsettings.sys, "platform", "win32"):
     advanced = pp.AdvancedPrintDialog(dlg, printer, PrintColors(), {}, False)

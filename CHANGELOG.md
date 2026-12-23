@@ -3,6 +3,13 @@
 Nieuwe functies en verbeteringen per versie. Installatiepakketten staan bij de
 [releases](https://github.com/rene-timmermans/PixelPickle/releases).
 
+## [1.13.4](https://github.com/rene-timmermans/PixelPickle/releases/tag/v1.13.4) (23 december 2026)
+
+De keuzelijst met papiersoorten toont nu leesbare namen.
+
+- **Papiersoorten met hun echte naam.** Bij **Geavanceerde instellingen** in de afdrukweergave zie je onder Linux de papiernamen van de printer zelf, waar mogelijk in de gekozen taal: bijvoorbeeld "Foto Glans Papier" in plaats van een code.
+- **Afdrukkwaliteit in je eigen taal.** Conceptkwaliteit, Normaal en Hoog zijn nu ook vertaald bij printers die zonder eigen driver werken.
+
 ## [1.13.3](https://github.com/rene-timmermans/PixelPickle/releases/tag/v1.13.3) (23 december 2026)
 
 PixelPickle waarschuwt nu voordat er iets uit je bestand verloren gaat, en een reeks kleinere fouten is opgelost.

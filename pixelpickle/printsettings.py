@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 
 from . import i18n, imageops
 from .i18n import tr
-from .printdriver import option_kind
+from .printdriver import media_key, option_kind
 
 
 @dataclass(frozen=True)
@@ -83,11 +83,12 @@ def media_modes(choices):
 
 
 def paper_label(label):
-    standard = {"stationery": "Gewoon papier", "photographic": "Fotopapier",
-                "photographic-glossy": "Glanzend fotopapier", "Photo Paper Glossy": "Glanzend fotopapier",
-                "photographic-matte": "Mat fotopapier", "photographic-semi-gloss": "Halfglanzend fotopapier",
-                "photographic-satin": "Satijnglans fotopapier", "envelope": "Envelop"}
-    return tr(standard[label]) if label in standard else label
+    standard = {"auto": "Automatisch", "stationery": "Gewoon papier", "photographic": "Fotopapier",
+                "photographicglossy": "Glanzend fotopapier", "photopaperglossy": "Glanzend fotopapier",
+                "photographicmatte": "Mat fotopapier", "photographicsemigloss": "Halfglanzend fotopapier",
+                "photographicsatin": "Satijnglans fotopapier", "envelope": "Envelop"}
+    name = standard.get(media_key(label))
+    return tr(name) if name else label
 
 
 class AdvancedPrintDialog(QDialog):
@@ -202,6 +203,9 @@ class AdvancedPrintDialog(QDialog):
                 if key == "print-quality":
                     names = {"3": tr("Conceptkwaliteit"), "4": tr("Normaal"), "5": tr("Hoog")}
                     choices = [(names.get(value, text), value) for text, value in choices]
+                elif key == "cupsPrintQuality":  # CUPS names these in English only.
+                    names = {"Draft": tr("Conceptkwaliteit"), "Normal": tr("Normaal"), "High": tr("Hoog")}
+                    choices = [(names.get(value, text) if text == value else text, value) for text, value in choices]
             elif kind == "media-type":
                 label = tr("Papiersoort")
                 choices = [(paper_label(text), value) for text, value in choices]

@@ -185,6 +185,9 @@ Arabisch (van rechts naar links). Bij de eerste start is de taal Engels. Kies ee
 
 ## Wat er nieuw is
 
+**[1.13.4](https://github.com/rene-timmermans/PixelPickle/releases/tag/v1.13.4)** De papiersoorten en afdrukkwaliteit bij het afdrukken hebben nu leesbare namen, waar mogelijk in de
+gekozen taal en rechtstreeks van de printer.
+
 **[1.13.3](https://github.com/rene-timmermans/PixelPickle/releases/tag/v1.13.3)** PixelPickle waarschuwt nu voordat lagen, animaties of extra pagina's verloren gaan bij opslaan, sluiten of
 Batchverwerking. Ook werken de Pen, de airbrush, Klonen en ongedaan maken op een aantal punten beter.
 
@@ -197,9 +200,6 @@ bestand toch niet openen, dan zegt PixelPickle welk pakket ontbreekt.
 **[1.13.0](https://github.com/rene-timmermans/PixelPickle/releases/tag/v1.13.0)** HEIC en AVIF open je en sla je op zoals elk ander formaat, ook in Batchverwerking, en JPEG XL kun je openen.
 Fotogegevens (EXIF) en het kleurprofiel blijven bewaard, desgewenst zonder locatie. Batchverwerking toont per bestand
 de voortgang en kan de originelen naar de prullenbak verplaatsen.
-
-**[1.12.2](https://github.com/rene-timmermans/PixelPickle/releases/tag/v1.12.2)** De vensters om bestanden te openen, op te slaan en te exporteren tonen hun titel en bestandstypen nu in de
-gekozen taal. Dat geldt ook voor het kiezen van een map en voor Batchverwerking.
 
 Alle versies staan bij de [releases](https://github.com/rene-timmermans/PixelPickle/releases).
 

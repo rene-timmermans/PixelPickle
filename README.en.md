@@ -184,6 +184,9 @@ Arabic (right to left). The language on first launch is English. Choose another 
 
 ## What's new
 
+**[1.13.4](https://github.com/rene-timmermans/PixelPickle/releases/tag/v1.13.4)** Paper types and print quality now have readable names when printing, in the chosen language where
+possible and straight from the printer.
+
 **[1.13.3](https://github.com/rene-timmermans/PixelPickle/releases/tag/v1.13.3)** PixelPickle now warns before layers, animations or extra pages get lost when saving, closing or using Batch
 Process. The Pen, the airbrush, the Clone Brush and undo also work better in a number of places.
 
@@ -196,9 +199,6 @@ cannot open such a file, PixelPickle tells you which package is missing.
 **[1.13.0](https://github.com/rene-timmermans/PixelPickle/releases/tag/v1.13.0)** Open and save HEIC and AVIF like any other format, also in Batch Process, and open JPEG XL. Photo data (EXIF)
 and the color profile are kept, without the location if you like. Batch Process shows its progress per file and can
 move the originals to the trash.
-
-**[1.12.2](https://github.com/rene-timmermans/PixelPickle/releases/tag/v1.12.2)** The windows for opening, saving and exporting files now show their title and file types in the chosen
-language. The same goes for choosing a folder and for Batch Process.
 
 All versions are listed under [releases](https://github.com/rene-timmermans/PixelPickle/releases).
 
