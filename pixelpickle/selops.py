@@ -179,10 +179,11 @@ def similar_colors(rgba: np.ndarray, m: np.ndarray, tol: int) -> np.ndarray:
     limit = tol * 1.275 + step / 2
     flat = rgb.reshape(-1, 3)
     hit = np.zeros(len(flat), bool)
-    for k in range(0, len(q), 32):
-        c = q[k:k + 32][:, None, :]
-        dist = np.abs(flat[None, :, :] - c).max(axis=2)
-        hit |= (dist <= limit).any(axis=0)
+    for i in range(0, len(flat), 1 << 18):  # in parts, so a large photo fits in memory
+        part = flat[None, i:i + (1 << 18), :]
+        for k in range(0, len(q), 32):
+            dist = np.abs(part - q[k:k + 32][:, None, :]).max(axis=2)
+            hit[i:i + (1 << 18)] |= (dist <= limit).any(axis=0)
     return hit.reshape(m.shape) | sel
 
 

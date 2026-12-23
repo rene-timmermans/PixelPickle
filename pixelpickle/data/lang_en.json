@@ -2182,5 +2182,13 @@
  "Via Printereigenschappen in het Windows-afdrukvenster kies je de papiersoort en kwaliteitsstand.": "Use Printer Properties in the Windows print dialog to choose the paper type and quality.",
  "Kies de gewenste printer in de afdrukweergave.": "Select the desired printer in the print preview.",
  "Dit systeem kan nog geen {}-bestanden openen. Installeer {} en start PixelPickle opnieuw.": "This system cannot open {} files yet. Install {} and restart PixelPickle.",
- "Dit systeem heeft geen ondersteuning voor {}-bestanden.": "This system has no support for {} files."
+ "Dit systeem heeft geen ondersteuning voor {}-bestanden.": "This system has no support for {} files.",
+ "Een gedownload bestand is niet het originele lettertypebestand. Er is niets geïnstalleerd.": "A downloaded file is not the original font file. Nothing was installed.",
+ "Het bestand is beschadigd of te groot voor het geheugen van deze computer.": "The file is damaged or too large for the memory of this computer.",
+ "De afbeeldingsgegevens zijn beschadigd.": "The image data is damaged.",
+ "Hernoemen is niet gelukt; alle bestanden hebben hun oude naam nog.": "Renaming failed; all files still have their old names.",
+ "Bij de webpagina hoort de afbeelding {}, maar dat bestand bestaat al. Vervangen?": "The web page needs the image {}, but that file already exists. Replace it?",
+ "Een bestandsnaam kan geen \"/\" of andere bijzondere tekens bevatten; er is niets hernoemd.": "A file name cannot contain \"/\" or other special characters; nothing was renamed.",
+ "De herstelkopieën verwijderen? Kies Nee om ze te bewaren; PixelPickle vraagt er de volgende keer dan weer naar.": "Delete the recovery copies? Choose No to keep them; PixelPickle will ask again next time.",
+ "Herstelde afbeelding": "Recovered image"
 }

@@ -81,6 +81,35 @@ def defaults(eff, ctx=None):
     return out
 
 
+def clean_params(eff, prm):
+    """Values from a file for this effect: unknown ones are dropped, the others kept within the range of the
+    window and missing or unusable ones replaced by the default."""
+    out = defaults(eff, Ctx())
+    for p in eff.params:
+        v, t = prm.get(p["key"]), p["type"]
+        try:
+            if t == "int":
+                v = min(p["hi"], max(p["lo"], int(v)))
+            elif t == "choice":
+                v = min(len(all_options(p)) - 1, max(0, int(v)))
+            elif t == "bool":
+                v = bool(v)
+            elif t == "color":
+                v = tuple(min(255, max(0, int(c))) for c in v)
+                if len(v) != 3:
+                    continue
+            elif t == "curve":
+                v = [[min(255, max(0, float(x))) for x in point] for point in v]
+                if not 2 <= len(v) <= 256 or any(len(point) != 2 for point in v):
+                    continue
+                v = [[int(x) if x == int(x) else x for x in point] for point in v]
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if prm.get(p["key"]) is not None:
+            out[p["key"]] = v
+    return out
+
+
 def load_all():
     import importlib
     import pkgutil

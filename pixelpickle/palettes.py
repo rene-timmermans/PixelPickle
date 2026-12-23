@@ -198,6 +198,7 @@ class LayerRow(QWidget):
             self.thumb.setPixmap(_checker_thumb(layer.image))
             h.addWidget(self.thumb)
         self.name = QLabel(layer.name)
+        self.name.setTextFormat(Qt.TextFormat.PlainText)  # the name comes from the file: never show it as HTML
         self.name.setProperty("pp_notr", True)  # layer names are data, do not translate
         h.addWidget(self.name, 1)
         if layer.lock_alpha:

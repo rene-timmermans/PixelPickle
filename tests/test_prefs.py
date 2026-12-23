@@ -1,5 +1,6 @@
 """General program preferences (language, transparency and hatching, fonts) and the scrollbars around the image:
 QT_QPA_PLATFORM=offscreen .venv/bin/python tests/test_prefs.py"""
+import hashlib
 import os
 import sys
 import tempfile
@@ -73,6 +74,8 @@ def fake_extract(tool, exe, dest):  # instead of cabextract: "extract" a font
 
 
 corefonts._extract = fake_extract
+real_sums = dict(corefonts.SHA256)
+corefonts.SHA256.update(dict.fromkeys(real_sums, hashlib.sha256(b"x").hexdigest()))
 corefonts.extractor = lambda: "cabextract"
 inst = corefonts.Installer(); inst.start()
 for _ in range(100):

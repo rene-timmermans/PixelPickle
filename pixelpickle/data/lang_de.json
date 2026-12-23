@@ -2182,5 +2182,13 @@
  "Via Printereigenschappen in het Windows-afdrukvenster kies je de papiersoort en kwaliteitsstand.": "Wähle Papiertyp und Qualität in den Druckereigenschaften des Windows-Druckdialogs.",
  "Kies de gewenste printer in de afdrukweergave.": "Wähle den gewünschten Drucker in der Druckvorschau.",
  "Dit systeem kan nog geen {}-bestanden openen. Installeer {} en start PixelPickle opnieuw.": "Dieses System kann {}-Dateien noch nicht öffnen. Installiere {} und starte PixelPickle neu.",
- "Dit systeem heeft geen ondersteuning voor {}-bestanden.": "Dieses System unterstützt keine {}-Dateien."
+ "Dit systeem heeft geen ondersteuning voor {}-bestanden.": "Dieses System unterstützt keine {}-Dateien.",
+ "Een gedownload bestand is niet het originele lettertypebestand. Er is niets geïnstalleerd.": "Eine heruntergeladene Datei ist nicht die originale Schriftdatei. Es wurde nichts installiert.",
+ "Het bestand is beschadigd of te groot voor het geheugen van deze computer.": "Die Datei ist beschädigt oder zu groß für den Speicher dieses Computers.",
+ "De afbeeldingsgegevens zijn beschadigd.": "Die Bilddaten sind beschädigt.",
+ "Hernoemen is niet gelukt; alle bestanden hebben hun oude naam nog.": "Das Umbenennen ist fehlgeschlagen; alle Dateien haben noch ihren alten Namen.",
+ "Bij de webpagina hoort de afbeelding {}, maar dat bestand bestaat al. Vervangen?": "Zur Webseite gehört das Bild {}, aber diese Datei existiert bereits. Ersetzen?",
+ "Een bestandsnaam kan geen \"/\" of andere bijzondere tekens bevatten; er is niets hernoemd.": "Ein Dateiname darf weder \"/\" noch andere Sonderzeichen enthalten; es wurde nichts umbenannt.",
+ "De herstelkopieën verwijderen? Kies Nee om ze te bewaren; PixelPickle vraagt er de volgende keer dan weer naar.": "Die Wiederherstellungskopien löschen? Wähle Nein, um sie zu behalten; PixelPickle fragt beim nächsten Mal erneut.",
+ "Herstelde afbeelding": "Wiederhergestelltes Bild"
 }

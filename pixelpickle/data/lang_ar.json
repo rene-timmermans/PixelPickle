@@ -2182,5 +2182,13 @@
  "Via Printereigenschappen in het Windows-afdrukvenster kies je de papiersoort en kwaliteitsstand.": "افتح خصائص الطابعة من نافذة الطباعة في Windows لاختيار نوع الورق وجودة الطباعة.",
  "Kies de gewenste printer in de afdrukweergave.": "اختر الطابعة المطلوبة في معاينة الطباعة.",
  "Dit systeem kan nog geen {}-bestanden openen. Installeer {} en start PixelPickle opnieuw.": "لا يمكن لهذا النظام فتح ملفات {} بعد. ثبّت {} ثم أعد تشغيل PixelPickle.",
- "Dit systeem heeft geen ondersteuning voor {}-bestanden.": "هذا النظام لا يدعم ملفات {}."
+ "Dit systeem heeft geen ondersteuning voor {}-bestanden.": "هذا النظام لا يدعم ملفات {}.",
+ "Een gedownload bestand is niet het originele lettertypebestand. Er is niets geïnstalleerd.": "أحد الملفات التي تم تنزيلها ليس ملف الخط الأصلي. لم يتم تثبيت أي شيء.",
+ "Het bestand is beschadigd of te groot voor het geheugen van deze computer.": "الملف تالف أو أكبر من ذاكرة هذا الحاسوب.",
+ "De afbeeldingsgegevens zijn beschadigd.": "بيانات الصورة تالفة.",
+ "Hernoemen is niet gelukt; alle bestanden hebben hun oude naam nog.": "فشلت إعادة التسمية؛ ما زالت جميع الملفات تحمل أسماءها القديمة.",
+ "Bij de webpagina hoort de afbeelding {}, maar dat bestand bestaat al. Vervangen?": "تحتاج صفحة الويب إلى الصورة {}، لكن هذا الملف موجود بالفعل. هل تريد استبداله؟",
+ "Een bestandsnaam kan geen \"/\" of andere bijzondere tekens bevatten; er is niets hernoemd.": "لا يمكن أن يحتوي اسم الملف على \"/\" أو رموز خاصة أخرى؛ لم تتم إعادة تسمية أي ملف.",
+ "De herstelkopieën verwijderen? Kies Nee om ze te bewaren; PixelPickle vraagt er de volgende keer dan weer naar.": "هل تريد حذف نسخ الاسترداد؟ اختر لا للاحتفاظ بها؛ وسيسألك PixelPickle مرة أخرى في المرة القادمة.",
+ "Herstelde afbeelding": "صورة مستردة"
 }

@@ -2182,5 +2182,13 @@
  "Via Printereigenschappen in het Windows-afdrukvenster kies je de papiersoort en kwaliteitsstand.": "在 Windows 打印对话框中打开打印机属性，可选择纸张类型和打印质量。",
  "Kies de gewenste printer in de afdrukweergave.": "请在打印预览中选择所需的打印机。",
  "Dit systeem kan nog geen {}-bestanden openen. Installeer {} en start PixelPickle opnieuw.": "此系统暂时无法打开 {} 文件。请安装 {}，然后重新启动 PixelPickle。",
- "Dit systeem heeft geen ondersteuning voor {}-bestanden.": "此系统不支持 {} 文件。"
+ "Dit systeem heeft geen ondersteuning voor {}-bestanden.": "此系统不支持 {} 文件。",
+ "Een gedownload bestand is niet het originele lettertypebestand. Er is niets geïnstalleerd.": "下载的文件不是原始字体文件。未安装任何内容。",
+ "Het bestand is beschadigd of te groot voor het geheugen van deze computer.": "文件已损坏，或对此计算机的内存来说太大。",
+ "De afbeeldingsgegevens zijn beschadigd.": "图像数据已损坏。",
+ "Hernoemen is niet gelukt; alle bestanden hebben hun oude naam nog.": "重命名失败；所有文件仍保留原来的名称。",
+ "Bij de webpagina hoort de afbeelding {}, maar dat bestand bestaat al. Vervangen?": "网页需要图像 {}，但该文件已存在。要替换吗？",
+ "Een bestandsnaam kan geen \"/\" of andere bijzondere tekens bevatten; er is niets hernoemd.": "文件名不能包含“/”或其他特殊字符；未重命名任何文件。",
+ "De herstelkopieën verwijderen? Kies Nee om ze te bewaren; PixelPickle vraagt er de volgende keer dan weer naar.": "要删除恢复副本吗？选择“否”可保留它们；PixelPickle 下次会再次询问。",
+ "Herstelde afbeelding": "已恢复的图像"
 }

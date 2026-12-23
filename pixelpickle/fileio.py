@@ -1,5 +1,6 @@
 """Open and save: common formats via Pillow, layers via OpenRaster (.ora)."""
 import io
+import json
 import os
 import platform
 import zipfile
@@ -10,9 +11,10 @@ from PIL import Image, ImageOps
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, Qt
 from PySide6.QtGui import QColorSpace, QImage, QImageReader, QImageWriter, QPainter
 
-from . import imageops as ops, metadata
-from .document import BLEND_MODES, Document, Layer, new_image, ranges_active
+from . import imageops as ops, metadata, paths
+from .document import BLEND_CHANNELS, BLEND_MODES, Document, Layer, new_image, ranges_active
 from .i18n import tr
+from .vectorlayer import clean_vector
 
 try:  # HEIC for Pillow; bundled on Windows, optional on Linux (where the Qt plugin can do the same)
     import pillow_heif
@@ -28,6 +30,11 @@ OPEN_FILTER = ("Alle afbeeldingen (*.ora *.png *.jpg *.jpeg *.jpe *.bmp *.gif *.
 SAVE_FILTER = ("OpenRaster met lagen (*.ora);;PNG (*.png);;JPEG (*.jpg *.jpeg);;TIFF (*.tif *.tiff);;BMP (*.bmp);;"
                "WebP (*.webp);;GIF (*.gif);;Targa (*.tga);;PspImage (*.pspimage)")
 ORA_EXIF, ORA_ICC = "pixelpickle/exif", "pixelpickle/profile.icc"
+# Only these formats go through Pillow. Without a list it tries everything it knows, whatever the file is called,
+# and for EPS that means starting Ghostscript on a file from who knows where.
+PILLOW_FORMATS = ("PNG", "JPEG", "MPO", "BMP", "DIB", "GIF", "TIFF", "WEBP", "TGA", "PCX", "DCX", "ICO", "CUR", "ICNS",
+                  "PSD", "PPM", "XBM", "XPM", "JPEG2000", "DDS", "SGI", "HEIF", "AVIF")
+QT_BLOCKED = {b"eps", b"epsf", b"epsi", b"ps", b"pdf"}  # the KDE plugins for these start Ghostscript too
 LAYERED = {".ora", ".pspimage", ".psp"}
 PSP_EXT = {".pspimage", ".psp", ".pspframe", ".psptube", ".pspmask", ".tub", ".msk"}
 # Need a codec that is not present everywhere, so only offered when Pillow or a Qt plugin can handle them
@@ -122,6 +129,11 @@ def _png_bytes(img: QImage) -> bytes:
     return bytes(ba)
 
 
+def _open_pillow(source, formats=PILLOW_FORMATS):
+    Image.init()
+    return Image.open(source, formats=[f for f in formats if f in Image.OPEN])
+
+
 def _pil_to_qimage(im: Image.Image) -> QImage:
     return ops.rgba_to_qimage(np.asarray(im.convert("RGBA")))
 
@@ -134,11 +146,13 @@ def read_image(path: str) -> QImage:
 def _read_image(path: str):
     """(image, exif, icc)"""
     try:
-        with Image.open(path) as im:
+        with _open_pillow(path) as im:
             exif, icc = metadata.read(im)
             return _pil_to_qimage(ImageOps.exif_transpose(im)), exif, icc
     except Exception:
         reader = QImageReader(path)
+        if bytes(reader.format()).lower() in QT_BLOCKED:
+            return QImage(), None, None
         reader.setAutoTransform(True)  # upright: newer HEIC plugins leave the rotation of the phone to the program
         img = reader.read()
         if img.isNull():
@@ -218,32 +232,36 @@ def save(doc: Document, path: str, quality=90):
     codec = ext in CODEC_READ
     if codec and arr[..., 3].min() == 255:  # no alpha plane when nothing is transparent
         im = im.convert("RGB")
-    tmp = path + ".tmp"
     try:
-        if codec and not _pillow_has(ext, Image.SAVE):
-            if not can_write(ext):  # never write another format under this name
-                raise FileError(f"Kan {os.path.basename(path)} niet opslaan: dit systeem heeft geen ondersteuning voor {ext}.")
-            _save_with_qt(arr, tmp, ext, quality, kwargs.get("icc_profile"))
-        else:
-            fmt = Image.registered_extensions().get(ext, "PNG")
-            try:
-                im.save(tmp, format=fmt, **kwargs)
-            except Exception:
-                if "exif" not in kwargs:
-                    raise
-                del kwargs["exif"]  # the image matters more than its photo data
-                im.save(tmp, format=fmt, **kwargs)
-        os.replace(tmp, path)
+        if codec and not _pillow_has(ext, Image.SAVE) and not can_write(ext):  # never write another format under this name
+            raise FileError(f"Kan {os.path.basename(path)} niet opslaan: dit systeem heeft geen ondersteuning voor {ext}.")
+        with paths.replacing(path) as tmp:
+            _write_flat(im, arr, tmp, ext, quality, codec, kwargs)
     except Exception as e:
-        if os.path.exists(tmp):
-            os.remove(tmp)
         raise FileError(str(e))
 
 
+def _write_flat(im, arr, tmp, ext, quality, codec, kwargs):
+    if codec and not _pillow_has(ext, Image.SAVE):
+        _save_with_qt(arr, tmp, ext, quality, kwargs.get("icc_profile"))
+        return
+    fmt = Image.registered_extensions().get(ext, "PNG")
+    try:
+        im.save(tmp, format=fmt, **kwargs)
+    except Exception:
+        if "exif" not in kwargs:
+            raise
+        del kwargs["exif"]  # the image matters more than its photo data
+        im.save(tmp, format=fmt, **kwargs)
+
+
 def save_ora(doc: Document, path: str):
-    import json
+    with paths.replacing(path) as tmp:
+        _write_ora(doc, tmp)
+
+
+def _write_ora(doc: Document, tmp: str):
     root = ET.Element("image", w=str(doc.w), h=str(doc.h), version="0.0.3")
-    tmp = path + ".tmp"
     counter = [0]
     with zipfile.ZipFile(tmp, "w") as z:
         z.writestr(zipfile.ZipInfo("mimetype"), "image/openraster", compress_type=zipfile.ZIP_STORED)
@@ -301,7 +319,6 @@ def save_ora(doc: Document, path: str):
         z.writestr("mergedimage.png", _png_bytes(flat), compress_type=zipfile.ZIP_STORED)
         thumb = flat.scaled(256, 256, Qt.AspectRatioMode.KeepAspectRatio)
         z.writestr("Thumbnails/thumbnail.png", _png_bytes(thumb), compress_type=zipfile.ZIP_STORED)
-    os.replace(tmp, path)
 
 
 def _attr(el, name, default=None):
@@ -310,53 +327,97 @@ def _attr(el, name, default=None):
     return default if v is None else v
 
 
+def _member(z, name, limit=None):
+    """Contents of a file in an .ora, unless it would unpack to more than fits in memory."""
+    if z.getinfo(name).file_size > min(limit or paths.total_memory(), paths.total_memory()) // 2:
+        raise FileError(tr("Het bestand is beschadigd of te groot voor het geheugen van deze computer."))
+    return z.read(name)
+
+
+def _number(text, lo, hi, default=0.0):
+    """Number from a file, within bounds; the default when it is not a number."""
+    try:
+        v = float(text)
+    except (TypeError, ValueError):
+        return default
+    return min(hi, max(lo, v)) if v == v else default
+
+
+def _ranges(data):
+    """Blend ranges from a file: {channel: (4 numbers, 4 numbers)}, or None when they are not valid."""
+    try:
+        out = {k: (tuple(v[0]), tuple(v[1])) for k, v in data.items() if k in BLEND_CHANNELS}
+    except (AttributeError, ValueError, TypeError, IndexError, KeyError):
+        return None
+    good = all(len(r) == 4 and all(isinstance(n, (int, float)) and 0 <= n <= 255 for n in r) for v in out.values() for r in v)
+    return out if out and good else None
+
+
+def _adjustment(text):
+    """Adjustment layer from a file: (effect, values the effect can handle), or None when it is not valid."""
+    from .effects import REGISTRY, clean_params, load_all
+    try:
+        cid, prm = json.loads(text)
+        if not isinstance(prm, dict):
+            return None
+        eff = (REGISTRY or load_all()).get(cid)
+        return (cid, clean_params(eff, prm)) if eff is not None else (int(cid), dict(prm))
+    except (TypeError, ValueError, RecursionError):
+        return None
+
+
 def load_ora(path: str) -> Document:
-    import json
     ops_by_name = {m[2]: i for i, m in enumerate(BLEND_MODES)}
     with zipfile.ZipFile(path) as z:
-        root = ET.fromstring(z.read("stack.xml"))
+        root = ET.fromstring(_member(z, "stack.xml", 2 ** 29))
         w, h = int(root.get("w")), int(root.get("h"))
+        if not paths.fits(w, h, 1 + sum(1 for _ in root.iter("layer"))):
+            raise FileError(tr("Het bestand is beschadigd of te groot voor het geheugen van deze computer."))
+        blank = new_image(w, h)  # shared by every group: a copy only takes memory once something is drawn on it
         doc = Document(w, h, None)
         names = z.namelist()
-        doc.exif = z.read(ORA_EXIF) if ORA_EXIF in names else None
-        doc.icc = metadata.rgb_profile(z.read(ORA_ICC)) if ORA_ICC in names else None
+        doc.exif = _member(z, ORA_EXIF) if ORA_EXIF in names else None
+        doc.icc = metadata.rgb_profile(_member(z, ORA_ICC)) if ORA_ICC in names else None
         layers = []  # top to bottom, as in the file
 
+        def place(el):
+            return tuple(int(_number(el.get(k, 0), -100000, 100000)) for k in ("x", "y"))
+
         def props(el, lay):
-            lay.opacity = float(el.get("opacity", 1))
+            lay.opacity = _number(el.get("opacity", 1), 0.0, 1.0, 1.0)
             lay.visible = el.get("visibility", "visible") != "hidden"
             lay.mode = ops_by_name.get(el.get("composite-op", "svg:src-over"), 0)
             lay.lock_alpha = _attr(el, "lock-alpha") == "1"
-            lay.link_set = int(_attr(el, "link-set", 0))
+            lay.link_set = int(_number(_attr(el, "link-set", 0), 0, 255))
             vec = _attr(el, "vector")
             if vec:
                 try:
-                    lay.vector = json.loads(vec)
-                except ValueError:
+                    lay.vector = clean_vector(json.loads(vec))
+                except (ValueError, RecursionError):
                     lay.vector = None
             br = _attr(el, "blend-ranges")
             if br:
                 try:
-                    lay.blend_ranges = {k: (tuple(v[0]), tuple(v[1])) for k, v in json.loads(br).items()}
-                except (ValueError, TypeError, IndexError):
+                    lay.blend_ranges = _ranges(json.loads(br))
+                except (ValueError, RecursionError):
                     lay.blend_ranges = None
 
         def walk(stack, group, dx=0, dy=0):
             for el in stack:
                 if el.tag == "stack":
-                    g = Layer(el.get("name", "Groep"), new_image(w, h))
+                    g = Layer(el.get("name", "Groep"), QImage(blank))
                     g.kind = "group"
                     g.group = group
                     g.collapsed = _attr(el, "collapsed") == "1"
                     props(el, g)
                     layers.append(g)
-                    walk(el, g, dx + int(float(el.get("x", 0))), dy + int(float(el.get("y", 0))))
+                    walk(el, g, dx + place(el)[0], dy + place(el)[1])
                 elif el.tag == "layer":
-                    with Image.open(io.BytesIO(z.read(el.get("src")))) as im:
+                    with _open_pillow(io.BytesIO(_member(z, el.get("src"))), ["PNG"]) as im:
                         part = _pil_to_qimage(im)
                     img = new_image(w, h)
                     p = QPainter(img)
-                    p.drawImage(dx + int(float(el.get("x", 0))), dy + int(float(el.get("y", 0))), part)
+                    p.drawImage(dx + place(el)[0], dy + place(el)[1], part)
                     p.end()
                     lay = Layer(el.get("name", "Laag"), img)
                     props(el, lay)
@@ -364,9 +425,9 @@ def load_ora(path: str) -> Document:
                     if _attr(el, "mask") == "1":
                         lay.kind = "mask"
                     if _attr(el, "adjust"):
-                        cid, prm = json.loads(_attr(el, "adjust"))
-                        lay.adjust = (cid, {k: (tuple(v) if isinstance(v, list) and len(v) == 3 and not isinstance(v[0], list) else v)
-                                            for k, v in prm.items()})
+                        lay.adjust = _adjustment(_attr(el, "adjust"))
+                        if lay.adjust is None:  # damaged: without its effect it would cover the image
+                            lay.visible = False
                     layers.append(lay)
         walk(root.find("stack"), None)
         try:
@@ -375,7 +436,7 @@ def load_ora(path: str) -> Document:
             chans = []
         for c in chans:
             try:
-                with Image.open(io.BytesIO(z.read(c["src"]))) as im:
+                with _open_pillow(io.BytesIO(_member(z, c["src"])), ["PNG"]) as im:
                     g = im.convert("L")
                     if g.size != (w, h):
                         g = g.resize((w, h))
@@ -435,9 +496,8 @@ def gif_image(rgba: np.ndarray, sel: np.ndarray | None = None, transparency=1, m
 
 
 def save_gif(path, q: Image.Image, interlace=False):
-    tmp = path + ".tmp"
     kw = {"interlace": interlace}
     if "transparency" in q.info:
         kw["transparency"] = q.info["transparency"]
-    q.save(tmp, format="GIF", **kw)
-    os.replace(tmp, path)
+    with paths.replacing(path) as tmp:
+        q.save(tmp, format="GIF", **kw)

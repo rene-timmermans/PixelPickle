@@ -3,7 +3,9 @@
 Linux follows the XDG base directories (~/.local/share, ~/.cache); Windows keeps both data and cache under
 %LOCALAPPDATA%, which is not roamed and is the usual place for recovery copies and logs. An XDG variable that
 is set explicitly is honored on Windows too (the tests use that to work in a throwaway folder)."""
+import contextlib
 import os
+import secrets
 import sys
 
 WINDOWS = sys.platform == "win32"
@@ -49,8 +51,63 @@ def native(path):
 
 
 def same_file(a, b):
-    """Do two paths name the same file? On Windows case and slash direction do not matter."""
+    """Do two paths name the same file? On Windows case and slash direction do not matter. Existing files are
+    compared on disk, so links and file systems that ignore case (memory cards) are recognized too."""
+    try:
+        return os.path.samefile(a, b)
+    except OSError:  # one of them does not exist (yet)
+        pass
     return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+@contextlib.contextmanager
+def replacing(path):
+    """Write a file safely: gives the name of a new temporary file in the same folder, which replaces path when
+    the block succeeds and is removed otherwise. O_EXCL: an existing file or link is never written through."""
+    folder = os.path.dirname(os.path.abspath(path))
+    while True:
+        tmp = os.path.join(folder, f".pixelpickle-{secrets.token_hex(6)}.tmp")
+        try:
+            os.close(os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666))
+            break
+        except FileExistsError:
+            continue
+    try:
+        yield tmp
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+        raise
+
+
+def shown(name):
+    """A file name for in a message box: an invisible character after '<' keeps Qt from reading it as HTML."""
+    return str(name).replace("<", "<\u2060")
+
+
+def total_memory():
+    """Memory of this computer in bytes (8 GB when unknown)."""
+    try:
+        if WINDOWS:
+            import ctypes
+
+            class Status(ctypes.Structure):
+                _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+                    (n, ctypes.c_ulonglong) for n in ("total", "free", "page", "page_free", "virt", "virt_free", "ext")]
+            st = Status(length=ctypes.sizeof(Status))
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+                return st.total
+        else:
+            return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    except (OSError, ValueError, AttributeError):
+        pass
+    return 8 * 2 ** 30
+
+
+def fits(w, h, layers=1):
+    """Can an image from a file with this canvas and number of layers be opened on this computer?"""
+    return 1 <= w <= 65535 and 1 <= h <= 65535 and w * h * 4 * layers <= total_memory()
 
 
 def pid_alive(pid):

@@ -346,13 +346,10 @@ def adj_emboss(a):
 
 
 def adj_median(a, radius=1):
-    """Median filter (small, via stacked shifts)."""
-    r = int(radius)
-    p = np.pad(a[..., :3], ((r, r), (r, r), (0, 0)), mode='edge')
-    h, w = a.shape[:2]
-    stack = [p[dy:dy + h, dx:dx + w] for dy in range(2 * r + 1) for dx in range(2 * r + 1)]
+    """Median filter (small radius)."""
+    from .effects.adjust import _median  # works in bands of rows, so a large photo fits in memory
     out = a.copy()
-    out[..., :3] = np.median(np.stack(stack), axis=0)
+    out[..., :3] = _median(a[..., :3], radius)
     return out
 
 
@@ -470,7 +467,7 @@ def smooth_points(pts, amount):
     if amount <= 0 or len(pts) < 5:
         return pts
     a = np.array(pts, np.float32)
-    k = int(amount) * 2 + 1
+    k = min(int(amount) * 2 + 1, (len(pts) - 1) // 2 * 2 + 1)  # odd, and no more than there are points
     pad = np.concatenate([a[-k:], a, a[:k]])  # closed shape
     ker = np.ones(k, np.float32) / k
     sx = np.convolve(pad[:, 0], ker, mode="same")[k:-k]

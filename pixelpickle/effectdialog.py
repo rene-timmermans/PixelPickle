@@ -442,32 +442,32 @@ class EffectDialog(QDialog):
 
     def _fill_presets(self):
         self.presets.clear()
-        self.presets.addItem("Standaardwaarden")
+        self.presets.setProperty("pp_notr", True)  # own names are data; the fixed entries are translated here
+        self.presets.addItem(tr("Standaardwaarden"), ["default", ""])
         if self._stored("last"):
-            self.presets.addItem("Laatst gebruikt")
+            self.presets.addItem(tr("Laatst gebruikt"), ["own", "last"])
         for n in self._all_presets():
             if n != "last":
-                self.presets.addItem(n)
+                self.presets.addItem(n, ["own", n])
         from . import presets as psp
         self._psp = {}
         for name, flat in self.main.psp_preset_list(self.eff.cid):
             prm = psp.usable(self.eff, flat)
             if prm is not None:
-                label = f"{name}  (geïmporteerd)"
-                self._psp[label] = prm
-                self.presets.addItem(label)
+                self._psp[name] = prm
+                self.presets.addItem(tr("{}  (geïmporteerd)").format(name), ["imported", name])
         self.presets.setCurrentIndex(-1)
 
     def _load_preset(self, i):
-        name = self.presets.itemText(i)
-        if name == "Standaardwaarden":
+        kind, name = self.presets.itemData(i) or ("", "")
+        if kind == "default":
             self.set_params(defaults(self.eff, self.ctx))
-        elif name in getattr(self, "_psp", {}):
+        elif kind == "imported":
             prm = defaults(self.eff, self.ctx)
             prm.update(self._psp[name])
             self.set_params(prm)
-        else:
-            p = self._stored("last" if name == "Laatst gebruikt" else name)
+        elif kind == "own":
+            p = self._stored(name)
             if p:
                 self.set_params(p)
 

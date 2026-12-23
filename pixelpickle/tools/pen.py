@@ -1,4 +1,5 @@
 """Pen tool for lines, Bezier curves and nodes."""
+import contextlib
 import math
 
 from PySide6.QtCore import QPointF, QRect, QRectF, Qt
@@ -180,6 +181,21 @@ class PenTool(Tool):
     def commit_pending(self):
         if self.paths or self.picked is not None:
             self.apply()
+
+    @contextlib.contextmanager
+    def put_back(self, doc):
+        """While this runs, a picked-up object is on its layer again (for the recovery copy; editing goes on)."""
+        if self.picked is None or self.doc is not doc:
+            yield
+            return
+        layer, objs = self.picked
+        image, before = layer.image, layer.vector
+        layer.vector = before + objs
+        try:
+            doc.render_vector(layer)
+            yield
+        finally:
+            layer.vector, layer.image = before, image
 
     def pick_up(self, cv, pt):
         """Edit: pick up an existing object on the active vector layer to edit it again."""

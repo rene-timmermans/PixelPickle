@@ -181,6 +181,9 @@ Arabisch (van rechts naar links). Bij de eerste start is de taal Engels. Kies ee
 
 ## Wat er nieuw is
 
+**1.13.2** Beveiligingsupdate, aangeraden voor iedereen. Ook gaat er op allerlei plekken geen werk meer verloren, werken
+voorinstellingen van effecten in elke taal en hebben grote foto's minder geheugen nodig.
+
 **1.13.1** Op Debian en Ubuntu komt de ondersteuning voor HEIC en AVIF nu altijd mee met het pakket. Kan je systeem zo'n
 bestand toch niet openen, dan zegt PixelPickle welk pakket ontbreekt.
 

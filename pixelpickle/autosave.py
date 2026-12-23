@@ -4,6 +4,7 @@ normal exit, when saving, or when closing an image.
 
 Each running PixelPickle uses its own folder (process number), so two windows side by side do not see each
 other's copies as 'left behind'."""
+import contextlib
 import json
 import os
 import shutil
@@ -11,7 +12,8 @@ import uuid
 
 from PySide6.QtCore import QObject, QTimer
 
-from .paths import data_home, pid_alive as _alive
+from .i18n import tr
+from .paths import data_home, pid_alive as _alive, replacing
 
 
 def base_dir():
@@ -32,19 +34,31 @@ def leftovers():
             continue
         items = []
         for f in sorted(os.listdir(d)):
-            if f.endswith(".json"):
-                try:
-                    info = json.load(open(os.path.join(d, f), encoding="utf-8"))
-                except (OSError, ValueError):
-                    continue
-                info["file"] = os.path.join(d, f[:-5] + ".ora")
-                if os.path.exists(info["file"]):
-                    items.append(info)
+            if not f.endswith(".ora") or f.startswith("."):
+                continue
+            base = os.path.join(d, f[:-4])
+            try:
+                with open(base + ".json", encoding="utf-8") as h:
+                    info = json.load(h)
+                info = {"path": info["path"], "title": str(info["title"])}
+            except (OSError, ValueError, KeyError, TypeError):  # the details are lost, the image is not
+                info = {"path": None, "title": tr("Herstelde afbeelding")}
+            info["file"] = base + ".ora"
+            items.append(info)
         if items:
             out.append((d, items))
         else:
             shutil.rmtree(d, ignore_errors=True)
     return out
+
+
+def discard(file):
+    """Remove one recovery copy, and its folder when that is empty."""
+    for f in (file, file[:-4] + ".json"):
+        with contextlib.suppress(OSError):
+            os.remove(f)
+    with contextlib.suppress(OSError):
+        os.rmdir(os.path.dirname(file))
 
 
 class AutoSaver(QObject):
@@ -80,24 +94,32 @@ class AutoSaver(QObject):
 
     def tick(self):
         """Store modified images; remove copies of saved or closed images."""
-        from . import fileio
         docs = self._docs()
-        for key, d in docs.items():
-            if not d.modified:
-                continue
-            if not hasattr(d, "_autosave_key"):
-                d._autosave_key = uuid.uuid4().hex[:12]
-            os.makedirs(self.dir, exist_ok=True)
-            base = os.path.join(self.dir, d._autosave_key)
-            try:
-                fileio.save_ora(d, base + ".tmp.ora")
-                os.replace(base + ".tmp.ora", base + ".ora")
-                with open(base + ".json", "w", encoding="utf-8") as f:
-                    json.dump({"path": d.path, "title": d.title().rstrip(" *")}, f)
-                self.saved[key] = (d._autosave_key, d)
-            except Exception:  # saving to the recovery folder must never interrupt the work
-                continue
+        for d in docs.values():
+            if d.modified:
+                self.store(d)
         self.cleanup(docs)
+
+    def store(self, d):
+        """Make or refresh the recovery copy of this image; returns whether that worked."""
+        from . import fileio
+        if not hasattr(d, "_autosave_key"):
+            d._autosave_key = uuid.uuid4().hex[:12]
+        base = os.path.join(self.dir, d._autosave_key)
+        try:
+            os.makedirs(self.dir, exist_ok=True)
+            with contextlib.ExitStack() as stack:  # include objects that a tool has picked up at the moment
+                for tool in self.main.tools.values():
+                    if hasattr(tool, "put_back"):
+                        stack.enter_context(tool.put_back(d))
+                fileio.save_ora(d, base + ".ora")
+            with replacing(base + ".json") as tmp:
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump({"path": d.path, "title": d.title().rstrip(" *")}, f)
+        except Exception:  # saving to the recovery folder must never interrupt the work
+            return False
+        self.saved[id(d)] = (d._autosave_key, d)
+        return True
 
     def cleanup(self, docs=None):
         docs = self._docs() if docs is None else docs

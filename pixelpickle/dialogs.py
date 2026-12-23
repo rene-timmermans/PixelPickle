@@ -1303,6 +1303,7 @@ class PreferencesDialog(QDialog):
         self.font_bar.hide()
         if inst.error:
             msg = {"noextractor": "Om de lettertypen uit te pakken is het programma cabextract (of 7z) nodig.",
+                   "checksum": "Een gedownload bestand is niet het originele lettertypebestand. Er is niets geïnstalleerd.",
                    "empty": "Er zijn geen lettertypen gevonden in de gedownloade bestanden."}.get(
                 inst.error, "Downloaden is niet gelukt (is er een internetverbinding?).")
             self.font_state.setText(tr(msg))

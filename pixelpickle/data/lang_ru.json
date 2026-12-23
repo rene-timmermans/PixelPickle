@@ -2182,5 +2182,13 @@
  "Via Printereigenschappen in het Windows-afdrukvenster kies je de papiersoort en kwaliteitsstand.": "В окне печати Windows откройте свойства принтера, чтобы выбрать тип бумаги и качество.",
  "Kies de gewenste printer in de afdrukweergave.": "Выберите нужный принтер в окне предварительного просмотра.",
  "Dit systeem kan nog geen {}-bestanden openen. Installeer {} en start PixelPickle opnieuw.": "Эта система пока не может открывать файлы {}. Установите {} и перезапустите PixelPickle.",
- "Dit systeem heeft geen ondersteuning voor {}-bestanden.": "Эта система не поддерживает файлы {}."
+ "Dit systeem heeft geen ondersteuning voor {}-bestanden.": "Эта система не поддерживает файлы {}.",
+ "Een gedownload bestand is niet het originele lettertypebestand. Er is niets geïnstalleerd.": "Загруженный файл не является оригинальным файлом шрифта. Ничего не установлено.",
+ "Het bestand is beschadigd of te groot voor het geheugen van deze computer.": "Файл повреждён или слишком велик для памяти этого компьютера.",
+ "De afbeeldingsgegevens zijn beschadigd.": "Данные изображения повреждены.",
+ "Hernoemen is niet gelukt; alle bestanden hebben hun oude naam nog.": "Не удалось переименовать; у всех файлов остались прежние имена.",
+ "Bij de webpagina hoort de afbeelding {}, maar dat bestand bestaat al. Vervangen?": "Веб-странице нужно изображение {}, но такой файл уже существует. Заменить?",
+ "Een bestandsnaam kan geen \"/\" of andere bijzondere tekens bevatten; er is niets hernoemd.": "Имя файла не может содержать \"/\" и другие специальные символы; ничего не переименовано.",
+ "De herstelkopieën verwijderen? Kies Nee om ze te bewaren; PixelPickle vraagt er de volgende keer dan weer naar.": "Удалить копии для восстановления? Выберите «Нет», чтобы сохранить их; PixelPickle спросит снова в следующий раз.",
+ "Herstelde afbeelding": "Восстановленное изображение"
 }

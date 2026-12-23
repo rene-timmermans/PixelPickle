@@ -66,9 +66,10 @@ def sobel(g):
 def remap(a, mx, my, edge="clamp", fill=(0, 0, 0, 0)):
     """Bilinear sampling: out[y, x] = a[my[y, x], mx[y, x]].
     edge: "clamp" (repeat edge), "wrap" (tile), "mirror" (reflect), "fill" (color/transparent)."""
+    rows = max(1, 1_000_000 // max(1, mx.shape[1]))
+    if mx.shape[0] > rows:  # in bands of rows, so a large photo fits in memory
+        return np.concatenate([remap(a, mx[i:i + rows], my[i:i + rows], edge, fill) for i in range(0, mx.shape[0], rows)])
     h, w = a.shape[:2]
-    al = a[..., 3:4].astype(np.float32) / 255
-    src = np.dstack([a[..., :3].astype(np.float32) * al, al * 255])  # premultiplied
     x0 = np.floor(mx).astype(np.int64)
     y0 = np.floor(my).astype(np.int64)
     fx = (mx - x0).astype(np.float32)[..., None]
@@ -83,7 +84,8 @@ def remap(a, mx, my, edge="clamp", fill=(0, 0, 0, 0)):
         return np.clip(v, 0, n - 1)
 
     def get(xx, yy):
-        s = src[idx(yy, h), idx(xx, w)]
+        s = a[idx(yy, h), idx(xx, w)].astype(np.float32)
+        s[..., :3] *= s[..., 3:4] / 255  # premultiplied
         if edge == "fill":
             inside = ((xx >= 0) & (xx < w) & (yy >= 0) & (yy < h))[..., None]
             f = np.array(fill, np.float32)

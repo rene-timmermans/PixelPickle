@@ -8,11 +8,12 @@ import struct
 import zlib
 
 import numpy as np
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QImage
 
-from . import imageops as ops
+from . import imageops as ops, paths
 from .document import BLEND_CHANNELS, FULL_RANGE, Document, Layer, new_image, ranges_active
 
+TOO_LARGE = "Het bestand is beschadigd of te groot voor het geheugen van deze computer."
 SIG = b"Paint Shop Pro Image File\n\x1a\0\0\0\0\0"
 B_IMAGE, B_CREATOR, B_COLOR, B_LAYER_START, B_LAYER, B_CHANNEL = 0, 1, 2, 3, 4, 5
 B_COMPOSITE_IMAGE, B_COMPOSITE_BANK, B_COMPOSITE_ATTR, B_JPEG = 9, 16, 17, 18
@@ -89,7 +90,11 @@ class Reader:
         if comp == 0:
             return raw
         if comp == 2:
-            return zlib.decompress(raw)
+            unpack = zlib.decompressobj()
+            out = unpack.decompress(raw, max(1, size))  # never more than the image needs
+            if not unpack.eof and len(out) < size:
+                raise PspError("De afbeeldingsgegevens zijn beschadigd.")
+            return out
         if comp == 1:  # RLE
             out = bytearray()
             i = 0
@@ -115,10 +120,10 @@ class Reader:
         else:
             clen, ulen, btype, ctype = struct.unpack_from("<IIHH", d, body)
             p = body + 12
-        raw = self.decompress(d[p:p + clen], comp, ulen)
         bpp = 2 if depth == 48 else 1
         row = w * bpp
         padded = (row + 3) & ~3
+        raw = self.decompress(d[p:p + clen], comp, padded * h + 4 * h + 1)
         if len(raw) >= padded * h and padded != row and len(raw) < row * h + h * 4 + 1 and len(raw) != row * h:
             a = np.frombuffer(raw, np.uint8, count=padded * h).reshape(h, padded)[:, :row]
         else:
@@ -202,6 +207,9 @@ class Reader:
         L["pos"] = (L["rect"][0] + sx0, L["rect"][1] + sy0)
         mx0, my0, mx1, my1 = L["mask_saved"]
         mw, mh = max(0, mx1 - mx0), max(0, my1 - my0)
+        self.used += sw * sh + mw * mh + (info["w"] * info["h"] if L["type"] != LT_GROUP else 0)
+        if self.used * 4 > paths.total_memory():
+            raise PspError(TOO_LARGE)
         chans = []
         L["children"] = 0
         L["mask_fill"] = None
@@ -270,15 +278,18 @@ class Reader:
         for _ in range(n_el):
             ecl = struct.unpack_from("<I", d, p)[0]
             etype = struct.unpack_from("<H", d, p + 4)[0]
+            if ecl < 6:
+                raise struct.error("text element without length")
             p += ecl
             if etype == 1:  # character
                 ccl = struct.unpack_from("<I", d, p)[0]
                 ch = chr(struct.unpack_from("<I", d, p + 4)[0])
+                if ccl < 8:
+                    raise struct.error("character without length")
                 p += ccl
                 if not runs or runs[-1][0] is not font or runs[-1][1] != stroke or runs[-1][2] != fill:
-                    runs.append((font, stroke, fill, ""))
-                f_, s_, fi_, t_ = runs[-1]
-                runs[-1] = (f_, s_, fi_, t_ + ch)
+                    runs.append((font, stroke, fill, []))
+                runs[-1][3].append(ch)
             elif etype == 2:  # font and style, followed by paint and line style blocks
                 fcl = struct.unpack_from("<I", d, p)[0]
                 fl = struct.unpack_from("<H", d, p + 4)[0]
@@ -287,7 +298,7 @@ class Reader:
                 weight = struct.unpack_from("<I", d, r + 4)[0]
                 size = struct.unpack_from("<d", d, r + 12)[0]
                 if not 0.5 <= size < 5000:
-                    size = float(struct.unpack_from("<I", d, r)[0])
+                    size = min(5000.0, float(struct.unpack_from("<I", d, r)[0]))
                 font = dict(family=fam, size=size, points=d[r + 20] == 1, weight=weight, italic=False)
                 p += fcl
                 colors = []
@@ -302,6 +313,7 @@ class Reader:
                     fill = colors[1] if len(colors) > 1 else None
             else:
                 break
+        runs = [(*r[:3], "".join(r[3])) for r in runs]
         text = "".join(r[3] for r in runs)
         return dict(name=name, visible=visible, anchor=(ax, ay), matrix=m, runs=runs,
                     text=text.replace("\r\n", "\n").replace("\r", "\n").rstrip("\n"))
@@ -327,9 +339,12 @@ class Reader:
     def read(self) -> Document:
         d = self.d
         info, pal, layers, composite = None, None, [], None
+        self.used = 0  # pixels of all layers so far
         for bid, body, end in self.blocks(36, len(d)):
             if bid == B_IMAGE:
                 info = self.image_info(body)
+                if not paths.fits(info["w"], info["h"]):
+                    raise PspError(TOO_LARGE)
             elif bid == B_COLOR:
                 pal = self.palette(body)
             elif bid == B_LAYER_START:
@@ -380,13 +395,14 @@ class Reader:
     def to_document(self, info, layers, composite, pal) -> Document:
         from PySide6.QtGui import QPainter
         W, H = info["w"], info["h"]
+        blank = new_image(W, H)  # groups share it: a copy only takes memory once something is drawn on it
         doc = Document(W, H, None)
         out = []
         open_groups = []  # [group layer, layers still expected]
         notes = []
         for L in layers:
             t = L["type"]
-            lay = Layer(L["name"] or "Laag", new_image(W, H), L["opacity"] / 255,
+            lay = Layer(L["name"] or "Laag", QImage(blank), L["opacity"] / 255,
                         bool(L["flags"] & 1), PSP_BLEND.get(L["blend"], 0), bool(L["protect"]))
             lay.link_set = L["link"]
             lay.blend_ranges = L.get("ranges")
@@ -715,9 +731,7 @@ def save(doc, path):
     body += _block(B_COMPOSITE_BANK, struct.pack("<II", 8, 1) + _block(B_COMPOSITE_ATTR, attr)
                    + _block(B_COMPOSITE_IMAGE, cimg))
     body += _block(B_LAYER_START, b"".join(out))
-    tmp = path + ".tmp"
-    with open(tmp, "wb") as f:
-        f.write(body)
-    import os
-    os.replace(tmp, path)
+    with paths.replacing(path) as tmp:
+        with open(tmp, "wb") as f:
+            f.write(body)
     return warn

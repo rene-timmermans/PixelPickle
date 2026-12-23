@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   QT_QPA_PLATFORM: offscreen
@@ -30,7 +30,10 @@ jobs:
         run: echo "version=$(sed -n 's/^__version__ = \"\(.*\)\"/\1/p' pixelpickle/__init__.py)" >> "$GITHUB_OUTPUT"
       - name: Version must match the release
         if: github.event_name == 'release'
-        run: test "${{ github.event.release.tag_name }}" = "v${{ steps.v.outputs.version }}"
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: test "$TAG" = "v$VERSION"
       - run: tools/make_source_tarball.sh
       - uses: actions/upload-artifact@v4
         with: { name: source, path: dist/pixelpickle-*.tar.gz }
@@ -232,12 +235,17 @@ jobs:
     if: github.event_name == 'release'
     needs: [tests, arch, debian, ubuntu-test, ubuntu-2404, fedora, windows]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # only this job may change the release
     steps:
       - uses: actions/download-artifact@v4
         with: { path: packages, merge-multiple: true }
       - name: Attach the installers to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
         run: |
+          (cd packages && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
           ls -la packages
-          gh release upload "${{ github.event.release.tag_name }}" packages/* --clobber -R "${{ github.repository }}"
+          cat packages/SHA256SUMS
+          gh release upload "$TAG" packages/* --clobber -R "${{ github.repository }}"

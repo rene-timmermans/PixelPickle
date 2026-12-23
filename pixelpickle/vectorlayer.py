@@ -24,6 +24,46 @@ def copy_vector(v):
     return copy.deepcopy(v) if v is not None else None
 
 
+def clean_vector(data):
+    """Vector objects from a file, or None when they are not valid (the layer then stays a normal picture)."""
+    limit = 1e6
+
+    def number(v, lo=-limit, hi=limit):
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi:
+            raise ValueError(v)
+        return v
+
+    def nodes(value):
+        out = []
+        for node in value:
+            point, before, after = ([number(q[0]), number(q[1])] if q is not None else None for q in node)
+            if point is None:
+                raise ValueError(node)
+            out.append([point, before, after])
+        return out
+
+    def color(value):
+        return None if value is None else [int(number(c, 0, 255)) for c in (value[0], value[1], value[2], value[3])]
+    try:
+        out = []
+        for ob in data:
+            new = {"nodes": nodes(ob["nodes"]), "closed": bool(ob["closed"]), "stroke": color(ob.get("stroke")),
+                   "fill": color(ob.get("fill")), "width": number(ob["width"], 0),
+                   "style": int(number(ob.get("style", 0), 0, len(PEN_STYLES) - 1)),
+                   "join": int(number(ob.get("join", 0), 0, len(JOINS) - 1)),
+                   "miter": number(ob.get("miter", 15), 0), "aa": bool(ob.get("aa", True))}
+            if ob.get("more"):
+                new["more"] = [{"nodes": nodes(c["nodes"]), "closed": bool(c["closed"])} for c in ob["more"]]
+            if ob.get("name") is not None:
+                new["name"] = str(ob["name"])
+            if ob.get("group") is not None:
+                new["group"] = int(number(ob["group"]))
+            out.append(new)
+        return out
+    except (TypeError, ValueError, KeyError, IndexError, AttributeError):
+        return None
+
+
 def _pt(p):
     return QPointF(p[0], p[1]) if p is not None else None
 

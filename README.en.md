@@ -180,6 +180,9 @@ Arabic (right to left). The language on first launch is English. Choose another 
 
 ## What's new
 
+**1.13.2** Security update, recommended for everyone. It also closes several ways in which work could get lost, makes
+effect presets work in every language and needs less memory for large photos.
+
 **1.13.1** On Debian and Ubuntu, support for HEIC and AVIF now always comes along with the package. If your system still
 cannot open such a file, PixelPickle tells you which package is missing.
 

@@ -1,6 +1,8 @@
 """Main window of PixelPickle. The layout of menus, toolbars and tools is compatible with
 Paint Shop Pro XI, so anyone who knows that program finds their way right away."""
+import html
 import os
+import secrets
 import traceback
 
 import numpy as np
@@ -14,9 +16,9 @@ from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QDialog
 from . import dialogs, fileio, metadata
 from . import imageops as ops
 from .canvas import Canvas
-from .document import BG_NAMES, Document, Layer, new_image, paint_layer, raster_name, set_transformed
+from .document import BG_NAMES, Document, Layer, clone_layers, new_image, paint_layer, raster_name, set_transformed
 from .i18n import tr
-from .paths import frozen, native, pictures_dir, same_file
+from .paths import WINDOWS, frozen, native, pictures_dir, replacing, same_file, shown
 from .materials import MaterialsPalette
 from .palettes import HistoryPalette, LayersPalette
 from .psplayout import STANDARD_TOOLBAR, TOOLBAR, load_layout
@@ -72,8 +74,11 @@ class DocWindow(QMdiSubWindow):
         self.setWindowTitle(f"{name} @ {round(self.canvas.zoom * 100)}% ({d.layer().name})")
 
     def closeEvent(self, e):
-        others = [s for s in self.main.mdi.subWindowList() if s is not self and s.canvas.doc is self.canvas.doc]
+        # a window that is closing stays in the list for a moment: with "Close All" it no longer counts
+        others = [s for s in self.main.mdi.subWindowList()
+                  if s is not self and s.canvas.doc is self.canvas.doc and not getattr(s, "closing", False)]
         if others or self.main.maybe_save(self.canvas.doc):
+            self.closing = True
             e.accept()
         else:
             e.ignore()
@@ -123,11 +128,41 @@ def restart_pixelpickle():
         return
     p = QProcess()
     env = QProcessEnvironment.systemEnvironment()
-    env.insert("PYTHONPATH", pkg_parent + os.pathsep + env.value("PYTHONPATH", ""))
+    env.insert("PYTHONPATH", os.pathsep.join(filter(None, [pkg_parent, env.value("PYTHONPATH", "")])))
     p.setProcessEnvironment(env)
     p.setProgram(sys.executable)
-    p.setArguments(["-m", "pixelpickle"])
+    p.setArguments(["-P", "-m", "pixelpickle"])  # -P: no imports from the current folder
     p.startDetached()
+
+
+def valid_name(name):
+    """Can a file have this name? (Windows allows less than Linux.)"""
+    bad = '<>:"/\\|?*' if WINDOWS else "/"
+    return bool(name) and name not in (".", "..") and not any(c in bad or c == "\0" for c in name)
+
+
+def rename_files(pairs):
+    """Rename [(old, new), ...]. Through temporary names, so that names do not get in each other's way. When one of
+    them fails, all files get their old name back and the error is raised."""
+    done = []
+
+    def move(a, b):
+        if os.path.lexists(b):
+            raise FileExistsError(b)
+        os.rename(a, b)
+        done.append((a, b))
+    try:
+        token = secrets.token_hex(6)
+        steps = [(old, os.path.join(os.path.dirname(old), f".pixelpickle-{token}-{k}.tmp"), new)
+                 for k, (old, new) in enumerate(pairs)]
+        for old, between, _new in steps:
+            move(old, between)
+        for _old, between, new in steps:
+            move(between, new)
+    except OSError:
+        for a, b in reversed(done):
+            os.rename(b, a)
+        raise
 
 
 class TrStatusBar(QStatusBar):
@@ -1032,11 +1067,18 @@ class MainWindow(QMainWindow):
         if sw:
             sw.close()
 
+    def commit_tools(self, doc):
+        """Put a line that is still being edited with the Pen on its layer, so that saving and closing include it."""
+        for tool in self.tools.values():
+            if hasattr(tool, "commit_pending") and tool.doc is doc:
+                tool.commit_pending()
+
     def maybe_save(self, doc):
+        self.commit_tools(doc)
         if not doc.modified:
             return True
         r = QMessageBox.question(
-            self, APP, f"Wilt u de wijzigingen in {doc.title().rstrip(' *')} opslaan?",
+            self, APP, f"Wilt u de wijzigingen in {shown(doc.title().rstrip(' *'))} opslaan?",
             QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel)
         if r == QMessageBox.StandardButton.Save:
             return self.save_doc(doc)
@@ -1065,7 +1107,7 @@ class MainWindow(QMainWindow):
             doc = fileio.load(path)
         except Exception as e:
             QApplication.restoreOverrideCursor()
-            QMessageBox.warning(self, APP, f"Kan het bestand niet openen:\n{path}\n\n{e}")
+            QMessageBox.warning(self, APP, f"Kan het bestand niet openen:\n{shown(path)}\n\n{shown(e)}")
             return
         QApplication.restoreOverrideCursor()
         self.settings.setValue("lastdir", os.path.dirname(path))
@@ -1155,6 +1197,7 @@ class MainWindow(QMainWindow):
                 doc = Document(img.width(), img.height(), None)
                 doc.layers[0].image = img
                 self.add_document(doc)
+                doc.set_modified(True)
                 return
         e.ignore()
 
@@ -1220,7 +1263,7 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(tr("Deze afbeelding is nog niet opgeslagen."), 4000)
             return
         if QMessageBox.question(self, APP, tr("Het bestand {} naar de prullenbak verplaatsen?").format(
-                os.path.basename(d.path))) != QMessageBox.StandardButton.Yes:
+                shown(os.path.basename(d.path)))) != QMessageBox.StandardButton.Yes:
             return
         if not QFile.moveToTrash(d.path):
             QMessageBox.warning(self, APP, tr("Het bestand kon niet naar de prullenbak worden verplaatst."))
@@ -1259,7 +1302,8 @@ class MainWindow(QMainWindow):
         st = self.settings
         kind, delay = int(st.value("cap_kind", 0)), int(st.value("cap_delay", 2))
         hide = st.value("cap_hide", "true") == "true"
-        out = os.path.join(tempfile.mkdtemp(prefix="pixelpickle-"), "opname.png")
+        folder = tempfile.mkdtemp(prefix="pixelpickle-")
+        out = os.path.join(folder, "opname.png")
         if hide:
             self.hide()
             QApplication.processEvents()
@@ -1280,6 +1324,7 @@ class MainWindow(QMainWindow):
         except Exception as e:  # noqa: BLE001
             self.report_error(e)
         finally:
+            shutil.rmtree(folder, ignore_errors=True)  # do not leave a picture of the screen behind
             if hide:
                 self.show()
                 self.raise_()
@@ -1291,6 +1336,7 @@ class MainWindow(QMainWindow):
         d.layers[0].name = tr("Achtergrond")
         d.untitled = tr("Schermopname")
         self.add_document(d)
+        d.set_modified(True)
 
     def import_brush(self):
         """Import custom brush: an image becomes a custom brush (dark = paint)."""
@@ -1332,16 +1378,18 @@ class MainWindow(QMainWindow):
 
     def export_png(self):
         d = self.doc()
+        self.commit_tools(d)
         dlg = dialogs.PngOptimizerDialog(self, ops.qimage_to_rgba(d.flattened()), metadata.save_args(d, ".png"))
         if not dlg.exec():
             return
         path = self._export_path(d, ".png", tr("PNG-optimalisatie"))
         if path:
-            dlg.save(path)
+            self._export(path, dlg.save)
 
     def export_image_map(self):
         """Image with hyperlinks: areas with links on the image, saved as an HTML page with the image."""
         d = self.doc()
+        self.commit_tools(d)
         img = d.flattened()
         dlg = dialogs.ImageMapDialog(self, img)
         if not dlg.exec():
@@ -1351,9 +1399,16 @@ class MainWindow(QMainWindow):
             return
         base = os.path.splitext(path)[0]
         img_path = base + ".png"
-        img.save(img_path)
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(dlg.html(os.path.basename(img_path)))
+        if os.path.exists(img_path) and QMessageBox.question(self, APP, tr(
+                "Bij de webpagina hoort de afbeelding {}, maar dat bestand bestaat al. Vervangen?").format(
+                shown(os.path.basename(img_path)))) != QMessageBox.StandardButton.Yes:
+            return
+
+        def write_page(name):
+            with open(name, "w", encoding="utf-8") as f:
+                f.write(dlg.html(os.path.basename(img_path)))
+        if not self._export(img_path, lambda name: img.save(name, "PNG")) or not self._export(path, write_page):
+            return
         self.statusBar().showMessage(tr("Bewaard: {} en {}").format(os.path.basename(path), os.path.basename(img_path)), 6000)
 
     def export_frame(self):
@@ -1412,7 +1467,7 @@ class MainWindow(QMainWindow):
         prog.setAutoClose(False)
         prog.setAutoReset(False)
         for k, path in enumerate(files):
-            prog.setLabelText(tr("Bestand {} van {}: {}").format(k + 1, len(files), os.path.basename(path)))
+            prog.setLabelText(tr("Bestand {} van {}: {}").format(k + 1, len(files), shown(os.path.basename(path))))
             prog.setValue(k)
             QApplication.processEvents()
             if prog.wasCanceled():
@@ -1422,6 +1477,7 @@ class MainWindow(QMainWindow):
             while os.path.exists(target) and (not v["overwrite"] or any(same_file(target, p) for p in made + files[k + 1:])):
                 target, n = f"{stem} ({n}){v['ext']}", n + 1
             errors, lost = [], []
+            in_place = same_file(path, target)  # before converting: afterwards the file on disk is a new one
 
             def work(source=path, target=target, errors=errors, lost=lost):
                 try:
@@ -1438,7 +1494,7 @@ class MainWindow(QMainWindow):
                 continue
             done += 1
             made.append(target)
-            if v.get("remove") and not same_file(path, target):
+            if v.get("remove") and not in_place:
                 if lost[0]:
                     incomplete.append(path)
                     continue
@@ -1474,7 +1530,7 @@ class MainWindow(QMainWindow):
     @staticmethod
     def _name_list(lines):
         """The first ten lines (paths as just the file name), and how many more there are."""
-        text = "\n".join(os.path.basename(p) if os.path.isabs(p) else p for p in lines[:10])
+        text = shown("\n".join(os.path.basename(p) if os.path.isabs(p) else p for p in lines[:10]))
         return text + (f"\n… (+{len(lines) - 10})" if len(lines) > 10 else "")
 
     @staticmethod
@@ -1510,16 +1566,26 @@ class MainWindow(QMainWindow):
             return
         pairs = dlg.new_names()
         targets = [n for _, n in pairs]
-        if len(set(targets)) != len(targets) or any(os.path.exists(n) and n not in [o for o, _ in pairs] for n in targets):
+        olds = {o for o, _ in pairs}
+        if any(os.path.dirname(n) != os.path.dirname(o) or not valid_name(os.path.basename(n)) for o, n in pairs):
+            QMessageBox.warning(self, APP, tr("Een bestandsnaam kan geen \"/\" of andere bijzondere tekens bevatten; er is "
+                                              "niets hernoemd."))
+            return
+        # names that differ only in case are the same file on Windows and on most memory cards
+        if len({n.casefold() for n in targets}) != len(targets) or any(
+                os.path.exists(n) and n not in olds and not any(same_file(n, o) for o in olds) for n in targets):
             QMessageBox.warning(self, APP, tr("Sommige nieuwe namen bestaan al of komen dubbel voor; er is niets hernoemd."))
             return
-        tmp = []
-        for old, _new in pairs:  # temporary names first, so that names do not get in each other's way
-            t = old + ".pp-rename"
-            os.rename(old, t)
-            tmp.append(t)
-        for t, (_old, new) in zip(tmp, pairs):
-            os.rename(t, new)
+        try:
+            rename_files(pairs)
+        except OSError as e:
+            QMessageBox.warning(self, APP, tr("Hernoemen is niet gelukt; alle bestanden hebben hun oude naam nog.") + f"\n{shown(e)}")
+            return
+        new_paths = [(d, new) for d in {s.canvas.doc for s in self.mdi.subWindowList()} if d.path
+                     for old, new in pairs if os.path.normcase(os.path.abspath(old)) == os.path.normcase(os.path.abspath(d.path))]
+        for d, new in new_paths:  # an open image keeps pointing at its own file
+            d.path = native(new)
+            d.titleChanged.emit()
         self.statusBar().showMessage(tr("{} bestanden hernoemd.").format(len(pairs)), 5000)
 
     def file_format_prefs(self):
@@ -1558,6 +1624,7 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, APP, tr("De voorkeuren zijn teruggezet. Start PixelPickle opnieuw."))
 
     def save_doc(self, doc, ask=False, copy=False):
+        self.commit_tools(doc)
         if doc.seledit_layer() is not None:  # first finish "Selectie bewerken" (Edit Selection; not part of the file)
             doc.toggle_selection_edit()
             self._sync_seledit_check()
@@ -1593,7 +1660,7 @@ class MainWindow(QMainWindow):
             warnings = fileio.save(doc, path, quality) or []
         except Exception as e:
             QApplication.restoreOverrideCursor()
-            QMessageBox.warning(self, APP, f"Opslaan mislukt:\n{e}")
+            QMessageBox.warning(self, APP, f"Opslaan mislukt:\n{shown(e)}")
             return False
         QApplication.restoreOverrideCursor()
         if warnings:
@@ -1609,6 +1676,18 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Opgeslagen: {path}", 4000)
         return True
 
+    def _export(self, path, write):
+        """Write an exported file with write(temporary name): when that fails, a file that was already there stays
+        as it was. Returns whether it worked."""
+        try:
+            with replacing(path) as tmp:
+                if write(tmp) is False:  # QImage.save() reports failure this way
+                    raise OSError(path)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, APP, f"Opslaan mislukt:\n{shown(e)}")
+            return False
+        return True
+
     def _export_path(self, doc, ext, title):
         base = os.path.splitext(doc.path)[0] if doc.path else os.path.join(
             self.settings.value("lastdir", pictures_dir()), doc.untitled)
@@ -1619,16 +1698,19 @@ class MainWindow(QMainWindow):
 
     def export_gif(self):
         d = self.doc()
+        self.commit_tools(d)
         dlg = dialogs.GifExportDialog(self, d)
         if not dlg.exec():
             return
         path = self._export_path(d, ".gif", "GIF exporteren")
         if path:
-            fileio.save_gif(path, dlg.result(), dlg.interlace.isChecked())
+            if not self._export(path, lambda name: fileio.save_gif(name, dlg.result(), dlg.interlace.isChecked())):
+                return
             self.statusBar().showMessage(f"Geëxporteerd: {path}", 4000)
 
     def export_jpeg(self):
         d = self.doc()
+        self.commit_tools(d)
         dlg = dialogs.JpegExportDialog(self, int(self.settings.value("quality", 90)))
         if not dlg.exec():
             return
@@ -1636,9 +1718,10 @@ class MainWindow(QMainWindow):
         if path:
             from PIL import Image
             arr = ops.qimage_to_rgba(d.flattened(QColor(255, 255, 255)))
-            Image.fromarray(arr[..., :3]).save(path, "JPEG", quality=dlg.q.value(), progressive=dlg.prog.isChecked(),
-                                              subsampling=[0, 1, 2][dlg.sub.currentIndex()], optimize=True,
-                                              **metadata.save_args(d, ".jpg"))
+            if not self._export(path, lambda name: Image.fromarray(arr[..., :3]).save(
+                    name, "JPEG", quality=dlg.q.value(), progressive=dlg.prog.isChecked(),
+                    subsampling=[0, 1, 2][dlg.sub.currentIndex()], optimize=True, **metadata.save_args(d, ".jpg"))):
+                return
             self.statusBar().showMessage(f"Geëxporteerd: {path}", 4000)
 
     # ================================================================ edit
@@ -1691,6 +1774,7 @@ class MainWindow(QMainWindow):
         doc = Document(img.width(), img.height(), None)
         doc.layers[0].image = img
         self.add_document(doc)
+        doc.set_modified(True)
 
     def _centered_layer(self, d, img, pos=None):
         layer_img = new_image(d.w, d.h)
@@ -1823,7 +1907,7 @@ class MainWindow(QMainWindow):
         size = os.path.getsize(d.path) if d.path and os.path.exists(d.path) else 0
         mem = sum(l.image.sizeInBytes() for l in d.layers)
         QMessageBox.information(self, "Afbeeldingsgegevens", (
-            f"<b>{d.title()}</b><br>Pad: {d.path or '(niet opgeslagen)'}<br>"
+            f"<b>{html.escape(d.title())}</b><br>Pad: {html.escape(d.path or '(niet opgeslagen)')}<br>"
             f"Afmetingen: {d.w} × {d.h} pixels ({d.w * d.h / 1e6:.2f} megapixel)<br>"
             f"Kleurdiepte: RGB 8 bits/kanaal<br>Lagen: {len(d.layers)}<br>"
             f"Bestandsgrootte: {size / 1024:.0f} kB<br>Geheugen: {mem / 1048576:.1f} MB"))
@@ -1895,7 +1979,10 @@ class MainWindow(QMainWindow):
         if img.isNull():
             return
         img = img.scaled(d.w, d.h, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
-        d.add_mask("show_all")
+        if d.layer().kind == "mask":  # replaces the active mask
+            d.push_undo("Masker laden vanaf schijf")
+        else:
+            d.add_mask("show_all")
         d.layer().image = img.convertToFormat(ops.FMT)
         d.changed.emit(QRect())
         d.structureChanged.emit()
@@ -1907,7 +1994,7 @@ class MainWindow(QMainWindow):
             return
         path = self._export_path(d, ".png", "Masker opslaan op schijf")
         if path:
-            d.layer().image.save(path)
+            self._export(path, lambda name: d.layer().image.save(name, "PNG"))
 
     # ------------------------------------------------------------ alpha channels
     def _channel_name(self, d, base):
@@ -2270,7 +2357,8 @@ class MainWindow(QMainWindow):
         target = texts[-1]
         if len(texts) > 1:
             from PySide6.QtWidgets import QInputDialog
-            names = [l.name for l in reversed(texts)]
+            # numbered: names can be equal, and the window would translate a name that is also a program text
+            names = [f"{n}. {l.name}" for n, l in enumerate(reversed(texts), 1)]
             name, ok = QInputDialog.getItem(self, tr("Tekst inpassen in pad"), tr("Welke tekst?"), names, 0, False)
             if not ok:
                 return
@@ -2509,6 +2597,7 @@ class MainWindow(QMainWindow):
         nd.layers[0].name = tr("Achtergrond")
         nd.untitled = name
         self.add_document(nd)
+        nd.set_modified(True)
         return nd
 
     def split_channels(self, model):
@@ -2795,7 +2884,8 @@ class MainWindow(QMainWindow):
         path = self._export_path(d, ".png", tr("Selectie opslaan op schijf"))
         if path:
             arr = np.ascontiguousarray(m)
-            QImage(arr.data, arr.shape[1], arr.shape[0], arr.strides[0], QImage.Format.Format_Grayscale8).copy().save(path)
+            img = QImage(arr.data, arr.shape[1], arr.shape[0], arr.strides[0], QImage.Format.Format_Grayscale8).copy()
+            self._export(path, lambda name: img.save(name, "PNG"))
 
     def _sync_seledit_check(self):
         a = self.actions_by_id.get(0x81f4)
@@ -3019,11 +3109,12 @@ class MainWindow(QMainWindow):
     def duplicate_image(self):
         d = self.doc()
         nd = Document(d.w, d.h, None)
-        nd.layers = [l.clone() for l in d.layers]
+        nd.layers = clone_layers(d.layers)  # including the groups they are in
         nd.active = d.active
         nd.channels = list(d.channels)
         metadata.copy(d, nd)
         self.add_document(nd)
+        nd.set_modified(True)
 
     def fit_window_to_image(self):
         sw = self.mdi.activeSubWindow()
@@ -3114,30 +3205,40 @@ class MainWindow(QMainWindow):
     def offer_recovery(self):
         """After an unexpected shutdown: recover automatically saved images."""
         import shutil
-        from .autosave import leftovers
+        from .autosave import discard, leftovers
         found = leftovers()
         if not found:
             return
         names = [i["title"] for _, items in found for i in items]
+        yes = QMessageBox.StandardButton.Yes
         r = QMessageBox.question(
             self, APP, tr("PixelPickle is de vorige keer niet normaal afgesloten. Er zijn automatisch "
                           "opgeslagen afbeeldingen gevonden:\n\n{}\n\nWilt u deze herstellen?").format(
-                "\n".join("• " + n for n in names)))
+                shown("\n".join("• " + n for n in names))))
+        if r != yes:
+            r = QMessageBox.question(
+                self, APP, tr("De herstelkopieën verwijderen? Kies Nee om ze te bewaren; PixelPickle vraagt er de "
+                              "volgende keer dan weer naar."),
+                yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+            if r == yes:
+                for d, _ in found:
+                    shutil.rmtree(d, ignore_errors=True)
+            return
         for d, items in found:
-            if r == QMessageBox.StandardButton.Yes:
-                for info in items:
-                    try:
-                        doc = fileio.load(info["file"])
-                    except Exception as e:
-                        QMessageBox.warning(self, APP, f"Kan het bestand niet openen:\n{info['title']}\n\n{e}")
-                        continue
-                    doc.path = info.get("path")
-                    if not doc.path:
-                        doc.untitled = info["title"]
-                    self.add_document(doc)
-                    doc.set_modified(True)
-                    doc.titleChanged.emit()
-            shutil.rmtree(d, ignore_errors=True)
+            for info in items:
+                try:
+                    doc = fileio.load(info["file"])
+                except Exception as e:
+                    QMessageBox.warning(self, APP, f"Kan het bestand niet openen:\n{shown(info['title'])}\n\n{shown(e)}")
+                    continue
+                doc.path = info.get("path")
+                if not doc.path:
+                    doc.untitled = info["title"]
+                self.add_document(doc)
+                doc.set_modified(True)
+                doc.titleChanged.emit()
+                if self.autosaver.store(doc):  # the old copy may go once there is a new one
+                    discard(info["file"])
 
     def closeEvent(self, e):
         seen = set()
@@ -3148,9 +3249,11 @@ class MainWindow(QMainWindow):
             seen.add(id(d))
             self.mdi.setActiveSubWindow(sw)
             if not self.maybe_save(d):
+                self._restart = False
                 e.ignore()
                 return
-            d.set_modified(False)
+        for sw in self.mdi.subWindowList():  # only now: after Cancel nothing may count as saved
+            sw.canvas.doc.set_modified(False)
         if getattr(self, "_restart", False):  # restart after a language change
             restart_pixelpickle()
         if not getattr(self, "_prefs_reset", False):  # after resetting Preferences do not write anything back
