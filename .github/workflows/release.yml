@@ -2,8 +2,9 @@
 # installs them in a real environment of that distribution and tests whether PixelPickle starts (--selftest).
 # In addition the full test suite runs (tests.yml). When everything passes and this version is not released yet,
 # the release is published with docs/releases/<version>.md as its text.
-# Started by hand (Actions > Build packages > Run workflow) it builds and tests without publishing.
-name: Build packages
+# On a pull request, or started by hand (Actions > Build and publish > Run workflow), it builds and tests
+# without publishing.
+name: Build and publish
 
 on:
   push:
@@ -17,6 +18,7 @@ on:
       - docs/releases/**
       - .github/workflows/release.yml
       - .github/workflows/tests.yml
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -24,7 +26,8 @@ permissions:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  # A new push to a pull request replaces the running build; a build on main is always finished.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   QT_QPA_PLATFORM: offscreen
@@ -244,10 +247,24 @@ jobs:
             dist/pixelpickle-*-windows-x64-setup.exe
             dist/pixelpickle-*-windows-x64.zip
 
+  all-checks:
+    # The one check that main requires: green only when every job above succeeded.
+    if: always()
+    needs: [tests, source, arch, debian, ubuntu-test, fedora, ubuntu-2404, windows]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Every build and test must have succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do test "$result" = success; done
+
   publish:
     needs: [source, tests, arch, debian, ubuntu-test, ubuntu-2404, fedora, windows]
     # Only a push to main publishes, and only a version that is not released yet.
-    # A manual run builds and tests everything without publishing.
+    # A pull request or a manual run builds and tests everything without publishing.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
