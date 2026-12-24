@@ -8,7 +8,7 @@ Fotobewerker voor Linux en Windows met een begrijpelijke en vertrouwde indeling 
 gereedschappen en sneltoetsen staan op vaste, logische plekken, zodat je direct aan de slag kunt en
 niet hoeft te zoeken.
 
-![Een tekening met lagen in PixelPickle](docs/screenshots/hoofdvenster.png)
+![Een foto geopend in PixelPickle](docs/screenshots/hoofdvenster.png)
 
 ## Wat het kan
 
