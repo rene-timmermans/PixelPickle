@@ -8,7 +8,7 @@ Fotobewerker voor Linux en Windows met een begrijpelijke en vertrouwde indeling 
 gereedschappen en sneltoetsen staan op vaste, logische plekken, zodat je direct aan de slag kunt en
 niet hoeft te zoeken.
 
-![Een foto geopend in PixelPickle](docs/screenshots/hoofdvenster.png)
+![PixelPickle met een geopende foto, links de gereedschappen en rechts het kleurenpalet en de lagen](docs/screenshots/hoofdvenster.png)
 
 ## Wat het kan
 
@@ -206,3 +206,7 @@ Alle versies staan bij de [releases](https://github.com/rene-timmermans/PixelPic
 ## Licentie
 
 PixelPickle is vrije software onder de [GNU General Public License v3.0 of later](LICENSE).
+
+---
+
+[Bekijk alle programma’s en downloads op OddWare](https://oddware.homelinux.com/)

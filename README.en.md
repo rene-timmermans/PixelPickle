@@ -8,7 +8,7 @@ A photo editor for Linux and Windows with a clear, familiar tool layout. Menus,
 tools and keyboard shortcuts have fixed, logical places, so you can get started
 without having to search.
 
-![A drawing with layers in PixelPickle](docs/screenshots/mainwindow.png)
+![PixelPickle with a photo open, tools on the left and the colour and layers panels on the right](docs/screenshots/mainwindow.png)
 
 ## What it does
 
@@ -205,3 +205,7 @@ All versions are listed under [releases](https://github.com/rene-timmermans/Pixe
 ## License
 
 PixelPickle is free software under the [GNU General Public License v3.0 or later](LICENSE).
+
+---
+
+[Explore all apps and downloads on OddWare](https://oddware.homelinux.com/)
